@@ -8,8 +8,8 @@ When something on a Linux PC breaks, anyone can find out what broke and fix it s
 
 | Version | Meaning |
 |---|---|
-| 0.0 (now) | Planning repo. Docs only. Open questions answered here first. |
-| 0.1 | First usable release: the scope below, all packages, tested on Rocky 10 first. |
+| 0.0 | Planning repo. Docs only. |
+| 0.1 (now) | First release: the scope below, as an RPM for Rocky and RHEL 10. |
 | 0.2+ | The "Later" list, one item at a time, each with its own decision entry. |
 | 1.0 | Feature-complete for the end goal, tested on Petra and clean installs, docs current. |
 
@@ -30,13 +30,8 @@ When something on a Linux PC breaks, anyone can find out what broke and fix it s
 
 ## Later
 
-- A "describe it in your words" box ("my sound stopped"), which a model maps to rules.
-- Boot-time comparison ("what changed since it last worked": packages, kernel, config), using Rewind's timeline.
-- Petra Setup's post-setup verification page (uses petra-checks directly).
-
-## Before code starts
-
-1. Answer [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) and move each answer into [DECISIONS.md](DECISIONS.md).
-2. Verify and record every licence listed in [LICENSING.md](LICENSING.md).
-3. Make the icon with `tools/make-icon.py` per [docs/ICON.md](docs/ICON.md).
-4. Copy the design tokens from Phosphor Mic.
+- The hands-on checks on real hardware listed in [TESTING.md](TESTING.md), first of all NVIDIA.
+- More to look at: printing, Bluetooth, Flatpak apps, firmware updates.
+- A "describe it in your words" box ("my sound stopped"), which a model maps to checks.
+- "What changed since it last worked" (packages, kernel, settings), using Rewind's timeline.
+- Phosphor Petra Installer's page after setup, through `phosphor-doctor scan --json`.

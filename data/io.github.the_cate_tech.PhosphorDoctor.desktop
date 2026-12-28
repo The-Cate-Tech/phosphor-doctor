@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Phosphor Doctor
+GenericName=Troubleshooter
+Comment=Find out what's wrong with this PC, and repair it
+Exec=phosphor-doctor
+Icon=io.github.the_cate_tech.PhosphorDoctor
+Terminal=false
+Categories=System;
+Keywords=problem;broken;fix;repair;error;diagnose;troubleshoot;help;log;health;sound;network;driver;
+StartupNotify=true
+StartupWMClass=io.github.the_cate_tech.PhosphorDoctor

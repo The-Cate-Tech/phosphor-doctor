@@ -1,50 +1,43 @@
 # Phosphor Doctor: Architecture
 
-Planned design. Nothing here is built yet; update this file as code lands.
+Rust, in three crates.
 
-## Stack
+| Crate | What it is |
+|---|---|
+| `petra-checks` | The engine. The checks, the jobs (repairs) and the redaction. No GTK, no network code of its own. |
+| `phosphor-doctor` | Two programs on top of it: `phosphor-doctor` (terminal, links no GTK) and `phosphor-doctor-window` (GTK 4 and libadwaita, in `/usr/libexec`). |
+| `phosphor-doctor-helper` | The only part that runs as root. Started through polkit for one job at a time. |
 
-Rust + GTK4/libadwaita, plus a plain-text CLI/TTY front end on the same engine. A polkit helper for fixes.
+## How a scan works
 
-## Parts
+`Host` is the PC as the checks see it: run a tool, read a file, list a folder. `Real` is this PC; `Fake` is a made-up one for tests. All checks run side by side. A tool that doesn't answer within 25 seconds is stopped, because broken PCs hang. Each check returns findings, or says why it couldn't look.
 
-- **Window** (`phosphor-doctor`): GTK4/libadwaita in the Phosphor Modern look.
-- **CLI** (`phosphor-doctor <command>`): plain text on the same engine. `--selftest`, `--tool-schema`, `--version` always exist.
-- **Engine**: the deterministic core. Everything the app knows comes from here, never from a model.
-- **Helper** (`phosphor-doctor-helper`): the only part that runs as root, started by polkit for one narrow job at a time. Each job is journaled.
-- **Bus** (off by default): JSON lines over `$XDG_RUNTIME_DIR/phosphor-doctor.sock`. `phosphor-doctor --tool-schema` prints OpenAI-style function definitions so Phosphor or any local model runner can find the tools.
+A `Finding` has an id, a level (serious, problem, note), a title, a plain explanation, the evidence as the system wrote it, repairs Doctor can make, and steps to do by hand.
 
-## Where things will live
+## How a repair works
+
+1. A finding carries a `Job`, such as `RestartService { unit }`. `jobs.rs` turns it into its one command, with a meaning for each word.
+2. The person reads that and agrees.
+3. Jobs that need root go to `pkexec phosphor-doctor-helper JOB VALUE`. Each job has its own polkit action and always asks for an administrator's password. In a terminal, sudo takes over if polkit is what's broken.
+4. The helper forgets its surroundings, checks the job and the value, checks that the repair is called for, runs the command, and writes a line in its journal.
+5. Doctor runs the check again and says whether the problem is gone.
+
+Jobs that don't need root (sound, Wi-Fi radio, your own services) run as you and never reach the helper.
+
+## Where things live
 
 | What | Where |
 |---|---|
-| Settings | `~/.config/phosphor-doctor/` |
-| App data and the change journal | `~/.local/share/phosphor-doctor/journal.jsonl` |
-| Cache (safe to delete) | `~/.cache/phosphor-doctor/` |
-| Phosphor bus socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-doctor.sock` (mode 0600) |
-| polkit actions | `io.github.the_cate_tech.PhosphorDoctor.<job>`, one per job, in `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDoctor.policy` |
-| History of findings and fixes | `~/.local/share/phosphor-doctor/history.jsonl` |
-| Saved redacted reports | `~/Documents/Doctor Reports/` (chosen on save) |
-| Recipe library (shipped) | `/usr/share/phosphor-doctor/recipes/` |
+| Settings | `~/.config/phosphor-doctor/settings.json` |
+| History, last scan, changes made as you | `~/.local/share/phosphor-doctor/` |
+| Changes made as administrator | `/var/lib/phosphor-doctor/journal.jsonl` (root writes, everyone may read) |
+| polkit actions | `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDoctor.policy` |
+| Phosphor Link socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-doctor.sock` (mode 0600) |
 
-## Phosphor and local models
+## Phosphor Link
 
-- Model: explains a finding in plainer words, answers follow-up questions, and maps free-text symptoms to collectors. It never invents a fix. Fixes come only from the recipe library.
-- Unknown errors: the model may draft a possible explanation, labelled "AI guess, not verified", with no run button.
-- Bus tools: `scan`, `findings`, `explain`, `propose_fix`, `report_redacted`. Phosphor can say "Doctor found 2 problems" by voice.
-- Fence: read-only collectors are always allowed. Fixes are proposed only, and Dennis approves each one.
+JSON lines, one request per line: `{"id": 1, "tool": "findings", "args": {}}`. Tools: `scan`, `findings`, `explain`, `propose_fix`, `report_redacted`. `phosphor-doctor --tool-schema` prints them for any model runner. `propose_fix` opens one of Doctor's own repairs on the screen and returns; it never runs one.
 
-Planned bus tools: `scan`, `findings`, `explain`, `propose_fix`, `report_redacted`.
+## For other programs
 
-**Fence:** read-only collectors are always allowed. Fixes are proposed only, and Dennis approves each one.
-
-The model transport is a loopback llama-server or a running Phosphor, both off by default. Models are user-loaded GGUFs and never bundled.
-
-## Suite connections
-
-- petra-setup (shares the petra-checks crate)
-- Phosphor (talks to it over the bus)
-- Rewind ("what changed since it last worked")
-- Disk (full-disk rules)
-- Drivers (GPU rules)
-- Scan (printer rules)
+`phosphor-doctor scan --json` prints findings and checks. Exit code 1 means something is broken.

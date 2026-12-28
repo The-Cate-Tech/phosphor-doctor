@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Phosphor Doctor's helper: one action per job. pkexec picks the action by the
+  program and its first argument (exec.argv1). Every one needs an administrator's
+  password. Only reading the log keeps the permission for a few minutes; each
+  change asks again.
+-->
+<policyconfig>
+  <vendor>Cate-Tech</vendor>
+  <vendor_url>https://github.com/The-Cate-Tech/phosphor-doctor</vendor_url>
+  <icon_name>io.github.the_cate_tech.PhosphorDoctor</icon_name>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.restart-service">
+    <description>Start a service again that has failed</description>
+    <message>Phosphor Doctor needs your permission to restart a service that has failed.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restart-service</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.restart-network">
+    <description>Restart networking</description>
+    <message>Phosphor Doctor needs your permission to restart networking.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restart-network</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.trim-journal">
+    <description>Delete the oldest entries of the system's log</description>
+    <message>Phosphor Doctor needs your permission to delete the oldest entries of the system's log.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">trim-journal</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.clear-package-cache">
+    <description>Delete downloaded packages</description>
+    <message>Phosphor Doctor needs your permission to delete packages that dnf downloaded and no longer needs.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">clear-package-cache</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.remove-old-kernels">
+    <description>Remove old kernels, keeping the newest two</description>
+    <message>Phosphor Doctor needs your permission to remove old kernels, keeping the newest two.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-old-kernels</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.fix-label">
+    <description>Put back the SELinux label a file should have</description>
+    <message>Phosphor Doctor needs your permission to put back the SELinux label a file should have.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fix-label</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.allow-in-selinux">
+    <description>Switch on one of SELinux's ready-made exceptions</description>
+    <message>Phosphor Doctor needs your permission to switch on one of SELinux's ready-made exceptions.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">allow-in-selinux</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.enforce-selinux">
+    <description>Switch SELinux protection back on</description>
+    <message>Phosphor Doctor needs your permission to switch SELinux protection back on.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">enforce-selinux</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.sync-clock">
+    <description>Set the clock from the internet</description>
+    <message>Phosphor Doctor needs your permission to set the clock from the internet.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">sync-clock</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.disable-repo">
+    <description>Switch off a broken software source</description>
+    <message>Phosphor Doctor needs your permission to switch off a broken software source.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">disable-repo</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.build-driver">
+    <description>Build a driver for an installed kernel</description>
+    <message>Phosphor Doctor needs your permission to build a driver for an installed kernel.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">build-driver</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.rebuild-start-image">
+    <description>Make a kernel's start file again</description>
+    <message>Phosphor Doctor needs your permission to make a kernel's start file again.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">rebuild-start-image</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.rebuild-package-index">
+    <description>Write the list of installed software again</description>
+    <message>Phosphor Doctor needs your permission to write the list of installed software again.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">rebuild-package-index</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.undo">
+    <description>Take back a change Doctor made</description>
+    <message>Phosphor Doctor needs your permission to take back a change it made.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">undo</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDoctor.read-denials">
+    <description>Read what SELinux blocked</description>
+    <message>Phosphor Doctor needs your permission to read the security log, to see what SELinux blocked. It changes nothing.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">read-denials</annotate>
+  </action>
+</policyconfig>

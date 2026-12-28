@@ -1,0 +1,45 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH PHOSPHOR-DOCTOR 1 "December 2026" "Phosphor Doctor 0.1.0"
+.SH NAME
+phosphor-doctor \- find out what's wrong with this PC, and repair it
+.SH SYNOPSIS
+.B phosphor-doctor
+[\fIcommand\fR]
+.SH DESCRIPTION
+Reads what the PC already knows about itself and says in plain English what is wrong.
+Without a command it opens the window, or scans in the terminal if there is no desktop.
+Scanning only reads. A repair runs one command, shown first, and only after you agree.
+.SH COMMANDS
+.TP
+\fBscan\fR [\fB\-\-deep\fR] [\fB\-\-online\fR] [\fB\-\-all\fR] [\fB\-\-json\fR]
+Check this PC. \fB\-\-deep\fR also reads the security log and asks for an administrator's
+password. \fB\-\-online\fR makes one connection to mirrors.rockylinux.org. \fB\-\-all\fR
+lists what was fine too.
+.TP
+\fBexplain\fR \fIID\fR
+Everything about one finding. \fIID\fR is its name in [brackets], the start of it, or its number.
+.TP
+\fBfix\fR \fIID\fR [\fIN\fR]
+Show a repair (the \fIN\fRth, if there are several) and run it if you say yes.
+.TP
+.B history
+What was found, repaired and changed.
+.TP
+\fBundo\fR \fINUMBER\fR
+Take a change back.
+.TP
+\fBreport\fR [\fB\-\-ai\fR] [\fB\-\-save\fR \fIFILE\fR]
+A report for asking for help, without the names, addresses and serial numbers Doctor knows of.
+.TP
+\fB\-\-selftest\fR, \fB\-\-tool\-schema\fR, \fB\-\-version\fR, \fB\-\-help\fR
+.SH EXIT STATUS
+0: nothing is broken. 1: something is, or a repair didn't help. 2: the command couldn't be carried out.
+.SH FILES
+.TP
+.I /var/lib/phosphor\-doctor/journal.jsonl
+Changes made as administrator, for undo.
+.TP
+.I ~/.local/share/phosphor\-doctor/
+History, the last scan, and changes made as you.
+.SH AUTHOR
+Dennis Godowsky, a.k.a. Cate-Tech. https://github.com/The-Cate-Tech/phosphor-doctor

@@ -57,3 +57,63 @@ Plain text, works at a TTY with no graphics and over SSH, so it also runs on the
 ### D14. The rules live in a shared crate, `petra-checks` (2026-12-20)
 
 Petra Setup runs the same checks at the end of setup ("everything verified"); Doctor runs them on demand. Petra Setup installs Doctor by default but doesn't contain it. Phosphor reaches Doctor over the bus.
+
+### D15. v0.1 covers Rocky and RHEL 10 only (2026-12-28)
+
+Dennis's go-ahead of Dec 28. The rules know Rocky's tools, paths and package names. Other systems get a scan with more "couldn't check", never a wrong "fine".
+
+### D16. The terminal program links no GTK (2026-12-28)
+
+`phosphor-doctor` and the window are two programs. A broken graphics stack is Doctor's most common case, and a program linked to GTK wouldn't even start there. The RPM only *recommends* GTK, so a headless NAS can leave it out with `--setopt=install_weak_deps=False`.
+
+### D17. One repair is one command (2026-12-28)
+
+No chains in 0.1. One command can be read, understood and taken back; five can't. A finding may offer several repairs to choose from.
+
+### D18. Repairs are built in one place (2026-12-28)
+
+`petra-checks/src/jobs.rs` turns a job into its command. The window, the terminal and the root helper all use that same code, so the command you read is the one that runs. The helper takes a job name and one or two values, never a command, and checks both again.
+
+### D19. The helper checks that a repair is called for (2026-12-28)
+
+It only restarts a service that has really failed, only relabels a file whose label is really wrong, only removes kernels when there are more than two. Knowing the password isn't enough to use Doctor's helper for something else.
+
+### D20. "Couldn't check" is never "fine" (2026-12-28)
+
+Every check ends in one of four ways: fine, found, couldn't look (and why), or not on this PC. On Rocky 10 an ordinary account can't read what SELinux blocked, so without "Look deeper" the SELinux check says exactly that. A test runs all checks on a PC where nothing can be read and fails if one says fine.
+
+### D21. Undo trusts only the helper's own notes (2026-12-28)
+
+Changes made as administrator are written to `/var/lib/phosphor-doctor/journal.jsonl`, which only root can write. Undo takes a number from that list, not a command or an old value from whoever asks. Replaces the planned single journal in the home folder.
+
+### D22. No `--yes` (2026-12-28)
+
+The terminal asks each time and refuses without a person at a keyboard. Follows from D6.
+
+### D23. Doctor looks again after a repair (2026-12-28)
+
+"The command worked" isn't "the problem is gone". It repeats the check and says which it is. A repair that didn't help is remembered and mentioned the next time.
+
+### D24. RPM only in 0.1 (2026-12-28)
+
+An AppImage or Flatpak can't install a root helper with its polkit policy by itself, and a Doctor that can't repair isn't worth shipping. Narrows D5; follows the suite rule that the RPM in the Phosphor repository is the release.
+
+### D25. petra-checks lives in this repo (2026-12-28)
+
+As its own crate, without GTK. Phosphor Petra Installer is Python, so it can use the same checks through `phosphor-doctor scan --json`. It moves to its own repo if a second Rust app needs it. Settles how D14 works in practice.
+
+### D26. No model inside Doctor yet (2026-12-28)
+
+0.1 explains everything itself. Phosphor Link (off by default) lets Phosphor or a local model read findings and put one of Doctor's own repairs on the screen. It can't run one, and it can't suggest a command of its own. `report --ai` writes a report with instructions for any assistant.
+
+### D27. Secure Boot, /etc/fstab, damaged drives: explained, not done (2026-12-28)
+
+Enrolling a key needs a person at the blue screen, a wrong fstab edit stops the PC from starting, and repairing a file system can lose files. Doctor shows the steps and says what to do first.
+
+### D28. The icon is a stethoscope (Dennis, 2026-12-28)
+
+Replaces the planned PC tower with a heartbeat line.
+
+### D29. No restart is offered while the next start is at risk (2026-12-28)
+
+If the newest kernel has no NVIDIA driver, no start file, or fstab wants a missing drive, the "restart is waiting" finding says to wait instead of showing the restart command.

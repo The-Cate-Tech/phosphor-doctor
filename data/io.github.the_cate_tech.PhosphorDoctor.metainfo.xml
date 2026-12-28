@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.the_cate_tech.PhosphorDoctor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Phosphor Doctor</name>
+  <summary>Find and repair PC problems</summary>
+  <developer id="io.github.the_cate_tech">
+    <name>Dennis Godowsky (Cate-Tech)</name>
+  </developer>
+  <description>
+    <p>
+      Something not right? Doctor reads what your PC already knows about itself and tells you
+      what's wrong in plain English. It shows the exact repair, explains every word of it, and
+      runs it only after you say yes.
+    </p>
+    <ul>
+      <li>Looks at services, free space, drives, NVIDIA graphics, sound, network, updates, SELinux, crashes and more</li>
+      <li>Repairs the usual breakages with one command each, checks again afterwards, and can take many of them back</li>
+      <li>Says so when it couldn't check something, instead of calling it fine</li>
+      <li>Recognizes a problem that comes back</li>
+      <li>Makes a report for asking for help, with your names and addresses taken out</li>
+      <li>Works in the terminal too, without a desktop and over SSH: phosphor-doctor scan</li>
+    </ul>
+    <p>
+      Scanning only reads. No account, no telemetry, and nothing is sent anywhere unless you
+      ask for the internet test.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.the_cate_tech.PhosphorDoctor.desktop</launchable>
+  <provides>
+    <binary>phosphor-doctor</binary>
+  </provides>
+  <url type="homepage">https://github.com/The-Cate-Tech/phosphor-doctor</url>
+  <url type="bugtracker">https://github.com/The-Cate-Tech/phosphor-doctor/issues</url>
+  <url type="vcs-browser">https://github.com/The-Cate-Tech/phosphor-doctor</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>What's wrong, in plain English, with the exact repair</caption>
+      <image type="source" width="1060" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-doctor/main/docs/screenshots/finding.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Everything that was checked, and what couldn't be</caption>
+      <image type="source" width="1060" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-doctor/main/docs/screenshots/checked.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#8ff0b5</color>
+    <color type="primary" scheme_preference="dark">#17613c</color>
+  </branding>
+  <releases>
+    <release version="0.1.0" date="2026-12-28">
+      <description>
+        <p>First release: 13 checks, 17 repairs that each run one command you can read first, undo, history, a report without your names in it, and the same in the terminal.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,92 +1,85 @@
 # Phosphor Doctor
 
-The "something's wrong" app. It reads the system's own logs, says in plain English what broke, and shows the exact fix before anything runs.
+<img src="data/icons/hicolor/128x128/apps/io.github.the_cate_tech.PhosphorDoctor.png" align="right" alt="">
 
-> **Status: planning.** No code yet. This repo holds the goals, decisions and plans so the idea is fully written down before development starts. Part of the [Phosphor suite](https://github.com/The-Cate-Tech/phosphor-suite) by Cate-Tech.
+**Something not right with your Linux PC?** Doctor reads what the PC already knows about itself and tells you what's wrong in plain English. It shows the exact repair, explains every word of it, and runs it only after you say yes.
 
-## End goal
+For Rocky and RHEL 10. Part of the [Phosphor suite](https://github.com/The-Cate-Tech/phosphor-suite) by Dennis Godowsky, a.k.a. Cate-Tech.
 
-When something on a Linux PC breaks, anyone can find out what broke and fix it safely, in plain English, even with no graphics, without searching forums or pasting commands they don't understand.
+![A finding with its repair explained word by word](docs/screenshots/finding.png)
 
-## What it will do
+## Install
 
-- It teaches. Every fix shows the command, what each part does, and what it will change. "Open in Pt" lets you run it yourself instead.
-- A known-issues library comes first. Hand-written rules catch the common breakages before any model is involved:
-  - the NVIDIA module not loaded, or the MOK not enrolled
-  - a full disk or full /boot
-  - SELinux denials
-  - failed units
-  - DNS down
-  - a broken repo or GPG key
-  - the audio sink missing
-- Works when graphics don't. The CLI/TTY mode runs at a text console with no desktop and over SSH, which is exactly where people end up when a GPU driver breaks.
-- Redacted "ask for help" report: a one-click bundle for a forum or a friend. Hostname, username, IPs, MACs and serials are scrubbed, and the report is previewed before it's saved.
-- History: what broke, when, and what fixed it, so repeat problems are recognised.
+Add the Phosphor repository once. After that, Doctor installs and updates like everything else:
 
-## First release (v0.1)
+```bash
+sudo dnf install https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm
+sudo dnf install phosphor-doctor
+```
 
-- CLI/TTY front end and the GUI, both on the same engine.
-- Collectors, all read-only:
-  - `journalctl -o json` (this boot and the previous one)
-  - the kernel log
-  - `systemctl --failed`
-  - SELinux denials (ausearch, and setroubleshoot text if present)
-  - dnf history
-  - disk usage
-  - network reachability (local only, no external ping unless you allow it)
-- A rules engine: each rule gives a symptom, evidence, a plain explanation and a fix recipe.
-- Fixes run through polkit with narrow actions. Each run is journaled, and undo is shown where possible.
-- A "Scan my system" button, a list of findings, and a detail pane.
+On a server without a desktop, leave the window's libraries out:
 
-See [ROADMAP.md](ROADMAP.md) for what comes after.
+```bash
+sudo dnf install --setopt=install_weak_deps=False phosphor-doctor
+```
 
-## How it fits the suite
+## What it looks at
 
-Group: **Newcomer rescue**.
-
-- petra-setup (shares the petra-checks crate)
-- Phosphor (talks to it over the bus)
-- Rewind ("what changed since it last worked")
-- Disk (full-disk rules)
-- Drivers (GPU rules)
-- Scan (printer rules)
-
-Every Phosphor app follows the same rules: zero telemetry, works fully without AI, a local model may only propose and a person approves, GPL-3.0-or-later, RHEL/Rocky 10+ first.
-
-## Where things will live
-
-| What | Where |
+| | Finds, for example |
 |---|---|
-| Settings | `~/.config/phosphor-doctor/` |
-| App data and the change journal | `~/.local/share/phosphor-doctor/journal.jsonl` |
-| Cache (safe to delete) | `~/.cache/phosphor-doctor/` |
-| Phosphor bus socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-doctor.sock` (mode 0600) |
-| polkit actions | `io.github.the_cate_tech.PhosphorDoctor.<job>`, one per job, in `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDoctor.policy` |
-| History of findings and fixes | `~/.local/share/phosphor-doctor/history.jsonl` |
-| Saved redacted reports | `~/Documents/Doctor Reports/` (chosen on save) |
-| Recipe library (shipped) | `/usr/share/phosphor-doctor/recipes/` |
+| Background services | printing, sharing or the firewall has stopped, and why |
+| Free space | a full system drive or `/boot`, and what can go |
+| Starting up | a missing start file, a restart that's waiting, a removed kernel |
+| Drives | errors, a degraded RAID, a drive in `/etc/fstab` that isn't there |
+| NVIDIA graphics | no driver built for the next kernel, Secure Boot blocking it, half an update |
+| Sound | the sound system has stopped, no speaker, muted |
+| Network | Wi-Fi off, no way out, nobody to look up names, Tailscale leftovers |
+| Software and updates | a damaged package list, an interrupted update, a dead software source |
+| SELinux | what it blocked, wrong file labels, protection switched off |
+| Hardware messages | missing firmware, processor faults, a graphics card that dropped out |
+| Crashes | programs that keep crashing, memory that ran out, a PC that went off |
+| Clock | wrong, or not kept right |
+| Your files | settings that belong to root after a `sudo` too many |
 
-## Identity
+It can make 17 kinds of repair. Each is one command. Afterwards Doctor looks again and says whether the problem is really gone. Many repairs can be taken back.
 
-- Command: `phosphor-doctor`
-- App ID: `io.github.the_cate_tech.PhosphorDoctor`
-- Repo: `The-Cate-Tech/phosphor-doctor`
+**When it can't check something, it says so.** It never calls something fine without looking.
 
-## Docs
+## In the terminal
 
-| File | What's in it |
-|---|---|
-| [ROADMAP.md](ROADMAP.md) | v0.1 scope, what comes later, milestones |
-| [DECISIONS.md](DECISIONS.md) | Every decision so far, numbered, with the reason |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, parts, paths, how Phosphor connects |
-| [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | What must be decided before code |
-| [LICENSING.md](LICENSING.md) | Licence, every dependency and how it's used |
-| [PRIVACY.md](PRIVACY.md) | Exactly what touches the network, and what never does |
-| [TESTING.md](TESTING.md) | The manual and CI test plan |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | The original planning brief, kept as written |
-| [docs/ICON.md](docs/ICON.md) | Icon spec |
-| [CHANGELOG.md](CHANGELOG.md), [TRADEMARKS.md](TRADEMARKS.md) | History, name and icon rules |
+Works without a desktop, over SSH, and at the text screen you land on when graphics are what broke:
 
-## Licence
+```bash
+phosphor-doctor scan
+phosphor-doctor explain 1
+phosphor-doctor fix 1
+```
 
-GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. See [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md).
+`phosphor-doctor --help` lists the rest: `scan --deep`, `history`, `undo`, `report`.
+
+## Asking for help
+
+*Report for asking for help* in the menu, or `phosphor-doctor report`, writes down what's wrong without the names, addresses and serial numbers Doctor knows of. Read it once before you share it. There's a version for AI assistants too.
+
+## What it doesn't do
+
+- It doesn't repair by itself. You agree to every command, every time.
+- It doesn't replace a backup. If it says a drive is failing, copy your files first.
+- Secure Boot keys, `/etc/fstab` and damaged drives: it explains the steps, but you take them.
+- No telemetry, no account. A scan sends nothing. See [PRIVACY.md](PRIVACY.md).
+
+## Build it
+
+```bash
+sudo dnf install rust cargo gcc make gtk4-devel libadwaita-devel
+make
+sudo make install
+```
+
+`gtk4-devel` and `libadwaita-devel` need the CRB repository.
+
+## More
+
+[DECISIONS.md](DECISIONS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [ROADMAP.md](ROADMAP.md) · [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md) · [TESTING.md](TESTING.md) · [LICENSING.md](LICENSING.md) · [CHANGELOG.md](CHANGELOG.md) · [TRADEMARKS.md](TRADEMARKS.md)
+
+GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky.

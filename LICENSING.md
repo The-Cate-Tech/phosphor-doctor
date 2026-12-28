@@ -11,13 +11,16 @@ GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. The names "Phosphor
 - Nothing proprietary is bundled or redistributed. Where a proprietary component is needed, the app points to the vendor or distro source and shows its licence before install.
 - Model weights are never bundled; users load their own.
 
-## Dependencies and notes (from planning; verify each before use)
+## What it uses
 
-- Read logs by calling system tools or through D-Bus. Don't vendor them.
-- The recipe library is original writing, GPL-3.0-or-later. If text is adapted from Rocky or Fedora docs, check their licence and record it in LICENSING.md.
+| Part | Licence | How |
+|---|---|---|
+| GTK 4, libadwaita | LGPL-2.1-or-later | from the system, linked dynamically, window only |
+| gtk4-rs, libadwaita-rs | MIT | compiled into the window |
+| serde, serde_json, regex, libc | MIT OR Apache-2.0 | compiled in |
+| Inter | OFL-1.1 | outlines of five letters in the icon |
+| systemd, dnf, rpm, NetworkManager, audit, policycoreutils, dkms, wpctl, curl and others | their own | called as separate programs, never linked or carried |
 
-## To verify before code
+Every crate with its version and licence: [THIRD-PARTY.md](THIRD-PARTY.md), made and checked by `build-aux/gen-third-party.sh`. Checked 2026-12-28: all can be combined with GPL-3.0-or-later.
 
-- [ ] Every item above checked against its current upstream licence file, with the date checked.
-- [ ] Every Rust crate or Python package added gets a row here: name, licence, how it's used.
-- [ ] Bundled fonts: Inter (OFL) and any others, with their licence files.
+The explanations and repairs are original writing, GPL-3.0-or-later. Nothing was copied from Rocky, Fedora or Red Hat documentation.

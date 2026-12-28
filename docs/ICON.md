@@ -1,5 +1,5 @@
 # Phosphor Doctor: Icon
 
-a black PC tower front panel with a white heartbeat (ECG) line across it, "Doctor" in green.
+A black stethoscope with light-grey edges on the suite's dark tile, "Doctor" in phosphor green across it (Dennis's choice, 2026-12-28; it replaces the planned PC tower). At 16, 24 and 32 px the word drops out, the tubes get thicker, and the chest piece gets a green ring.
 
-Rules (suite design guide): one real object drawn black and modern with white accent lines, the word in phosphor green, Inter Bold, centred. Readable at 48 px; at 16 and 24 px the word may be dropped. Built by `tools/make-icon.py` into SVG plus every PNG size, installed into hicolor and baked into the AppImage.
+`scripts/make-icon.py` draws the SVG and every PNG size. No other suite app uses a stethoscope.
