@@ -142,7 +142,7 @@ fn repair(w: &Rc<Window>, f: &Finding, x: &Fix) -> gtk::Widget {
     let result = gtk::Box::new(gtk::Orientation::Vertical, 10);
     result.set_visible(false);
     let (w1, f1, x1, r1) = (w.clone(), f.clone(), x.clone(), result.clone());
-    let go = button(&format!("{}\u{2026}", x.title.split(" (").next().unwrap_or(&x.title)), "suggested-action", move |b| ask(&w1, &f1, &x1, b, &r1));
+    let go = button("Make this repair\u{2026}", "suggested-action", move |b| ask(&w1, &f1, &x1, b, &r1));
     let (w2, line) = (w.clone(), x.job.line());
     let copy = button("Copy command", "", move |_| w2.copy(&line));
     let (w3, id) = (w.clone(), f.id.clone());
@@ -253,9 +253,12 @@ fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box)
             // Bring the answer into view.
             let (s, r) = (w.detail.clone(), result.clone());
             glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
-                if let Some(p) = s.child().and_then(|c| r.compute_bounds(&c)) {
-                    let a = s.vadjustment();
-                    a.set_value((p.y() + p.height()) as f64 - a.page_size() + 40.0);
+                let Some(p) = r.compute_bounds(&s) else { return };
+                let (a, top, bottom) = (s.vadjustment(), p.y() as f64, (p.y() + p.height()) as f64);
+                if bottom > a.page_size() - 24.0 {
+                    a.set_value(a.value() + bottom - a.page_size() + 24.0);
+                } else if top < 0.0 {
+                    a.set_value(a.value() + top - 24.0);
                 }
             });
         },

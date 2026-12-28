@@ -303,14 +303,8 @@ impl Window {
     pub fn fill(self: &Rc<Self>, choose: Option<&str>) {
         self.list.remove_all();
         let scan = self.scan.borrow().clone();
-        let n = scan.findings.iter().filter(|f| f.level < Level::Note).count();
         let unknown = scan.checks.iter().filter(|c| matches!(c.outcome, Outcome::Unknown(_))).count();
-        self.summary.set_label(&match (n, scan.findings.len()) {
-            (0, 0) => "Nothing wrong found".to_string(),
-            (0, _) => "Nothing is broken".to_string(),
-            (1, _) => "1 thing needs attention".to_string(),
-            (n, _) => format!("{n} things need attention"),
-        });
+        self.summary.set_label(&headline(&scan));
         for f in &scan.findings {
             let (class, word) = level(f.level);
             self.add_row(&f.id, class, &f.title, word);
@@ -349,7 +343,10 @@ impl Window {
                     self.detail_page.set_title(&f.title);
                     detail::finding(self, f)
                 }
-                None => return,
+                None => {
+                    self.detail_page.set_title("Repaired");
+                    adw::StatusPage::builder().title("Repaired").description("Doctor looked again, and this problem is gone.").build().upcast()
+                }
             },
             Row::Checked => {
                 self.detail_page.set_title("What was checked");
@@ -372,8 +369,29 @@ impl Window {
         }
         let now = s.clone();
         drop(s);
+        self.mark_repaired(&f.id);
+        self.summary.set_label(&headline(&now));
         if !demo::on() {
             History::open().note(&now);
+        }
+    }
+
+    /// Keep the row, so it's clear what just changed, but show that it's dealt with.
+    fn mark_repaired(&self, id: &str) {
+        let mut next = self.list.first_child();
+        while let Some(r) = next {
+            next = r.next_sibling();
+            if r.widget_name() != id {
+                continue;
+            }
+            let Some(b) = r.first_child() else { return };
+            if let Some(d) = b.first_child() {
+                ["serious", "problem", "note"].iter().for_each(|c| d.remove_css_class(c));
+                d.add_css_class("fine");
+            }
+            if let Some(l) = b.last_child().and_then(|t| t.last_child()).and_downcast::<gtk::Label>() {
+                l.set_label("REPAIRED");
+            }
         }
     }
 
@@ -458,6 +476,15 @@ impl Window {
             t => bus::err(format!("no such tool: {t}")),
         };
         let _ = r.reply.send(a);
+    }
+}
+
+fn headline(s: &Scan) -> String {
+    match (s.findings.iter().filter(|f| f.level < Level::Note).count(), s.findings.len()) {
+        (0, 0) => "Nothing wrong found".to_string(),
+        (0, _) => "Nothing is broken".to_string(),
+        (1, _) => "1 thing needs attention".to_string(),
+        (n, _) => format!("{n} things need attention"),
     }
 }
 

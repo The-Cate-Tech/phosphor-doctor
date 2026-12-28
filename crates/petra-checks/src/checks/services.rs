@@ -7,7 +7,19 @@ use crate::{Finding, Job, Level};
 use std::collections::HashMap;
 
 /// Unit, name people know, what stops working, and whether it matters.
-const KNOWN: [(&str, &str, &str, Level); 30] = [
+const KNOWN: [(&str, &str, &str, Level); 32] = [
+    (
+        "fwupd-refresh.service",
+        "The search for firmware updates",
+        "Usually it only means the internet was away for a moment. It tries again by itself.",
+        Level::Note,
+    ),
+    (
+        "systemd-networkd-wait-online.service",
+        "Waiting for the network at startup",
+        "Starting up took longer because the network wasn't ready. Nothing is broken by it.",
+        Level::Note,
+    ),
     ("NetworkManager.service", "Networking", "Wi-Fi and wired connections don't work.", Level::Serious),
     ("gdm.service", "The login screen", "The desktop doesn't start.", Level::Serious),
     ("systemd-logind.service", "Logging in", "Logging in, sleep and the power button may not work.", Level::Serious),
@@ -33,7 +45,7 @@ const KNOWN: [(&str, &str, &str, Level); 30] = [
     ("firstboot-graphical.service", "First-time setup", "Only matters on a new installation.", Level::Note),
     (
         "dnf-makecache.service",
-        "Looking for updates in the background",
+        "The search for updates",
         "Usually it only means the internet was away for a moment. It tries again by itself.",
         Level::Note,
     ),
@@ -81,7 +93,6 @@ pub fn run(ctx: &Ctx) -> Answer {
 fn describe(ctx: &Ctx, u: Unit) -> Finding {
     let get = |k: &str| u.show.get(k).map(String::as_str).unwrap_or("");
     let short = u.name.trim_end_matches(".service");
-    // `getty@tty1.service` is known as `getty@.service`.
     let known = KNOWN.iter().find(|k| k.0 == u.name);
     let desc = Some(get("Description")).filter(|d| !d.is_empty() && *d != u.name).unwrap_or(short);
     let exe = get("ExecStart").split("path=").nth(1).and_then(|p| p.split(' ').next()).unwrap_or("").to_string();
@@ -125,7 +136,7 @@ fn describe(ctx: &Ctx, u: Unit) -> Finding {
             None if u.mine => (desc.to_string(), "It belongs to your desktop session, not the whole PC.", Level::Note),
             None => (desc.to_string(), "It's a program that works in the background. Whatever depends on it doesn't work right now.", Level::Problem),
         };
-        Finding::new(id, level, format!("{name} has stopped working"), format!("{effect} {why}"))
+        Finding::new(id, level, format!("{name} has {}", if known.is_some() { "stopped working" } else { "failed" }), format!("{effect} {why}"))
     };
     f = f.saw(format!(
         "{} failed ({}{})",

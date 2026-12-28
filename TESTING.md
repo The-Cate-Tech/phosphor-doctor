@@ -1,16 +1,43 @@
-# Phosphor Doctor: Test plan
+# Phosphor Doctor: Testing
 
-Planned. Fill in the real checklist as features land.
+## Automatic, on every push
 
-## Every release
+`cargo fmt`, `cargo clippy -D warnings`, 56 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
 
-1. Clean containers: Rocky 10.3 (reference), Fedora (current), Debian stable, Arch.
-2. `phosphor-doctor --selftest` passes in each, including under `unshare -rn`.
-3. Each package installs and launches: RPM, .deb, Arch, AppImage, Flatpak, tarball build.
-4. On Petra for real: the v0.1 scope, item by item, with results written here.
+## Done for 0.1.0 (2026-12-28)
 
-## Safety checks
+On a Rocky 10.3 virtual machine with systemd, SELinux enforcing and polkit asking for real passwords. Each fault was really made, not simulated:
 
-- Every change the app makes appears in the journal, and undo works where promised.
-- With the bus on, a model can only propose; nothing changes without approval.
-- Fence: read-only collectors are always allowed. Fixes are proposed only, and Dennis approves each one.
+| Fault | Found | Repaired by Doctor | Taken back |
+|---|---|---|---|
+| Web page moved with the wrong SELinux label (site said 403, then 200) | yes | yes | yes |
+| Web server not allowed to connect onward | yes | yes | yes |
+| SELinux switched to watch-only | yes | yes | |
+| Service that fails, cause removed | yes | yes (terminal and window) | |
+| Service that keeps failing | yes | says it's still there | |
+| Service whose program is missing | yes | offers no restart | |
+| Software source without its key | yes | yes | yes |
+| Time servers switched off | yes | yes | |
+| `/etc/resolv.conf` gone; NetworkManager stopped | yes | yes | |
+| Newest kernel's start file missing | yes | yes; the VM then started from it | |
+| `/boot` nearly full with three kernels | yes | yes; the running kernel stayed | |
+| System drive full, missing drive in fstab, settings owned by root, memory full, crashes, power cut | yes | explained | |
+| Damaged package list | yes | explained only, see D30 | |
+
+Also: wrong password, "no" at the question, no keyboard, an account that isn't an administrator, polkit switched off (sudo takes over), a clean restart (no false alarm), an installation without GTK, and requests the helper must refuse (healthy service, `/etc/shadow`, a link, `..`, unknown switches).
+
+## Not yet tested on real hardware
+
+The VM has no graphics card, sound or Wi-Fi. These rules are only tested against made-up PCs:
+
+- [ ] NVIDIA: driver missing for the next kernel, version mismatch, Secure Boot key
+- [ ] Sound: muted, sound system stopped, no speaker
+- [ ] Wi-Fi off, missing firmware
+- [ ] RAID, drive errors
+- [ ] GNOME's own password window (tested with polkit's text agent)
+- [ ] "Open in a terminal"
+- [ ] A scan on a healthy desktop should find nothing that isn't true
+
+## Try the window without breaking anything
+
+`PHOSPHOR_DOCTOR_DEMO=1 phosphor-doctor` shows a made-up PC with believable trouble. It runs nothing.
