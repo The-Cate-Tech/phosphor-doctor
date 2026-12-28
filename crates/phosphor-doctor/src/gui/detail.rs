@@ -268,7 +268,15 @@ fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box)
 pub fn checked(w: &Rc<Window>, s: &Scan) -> gtk::Widget {
     let (page, b) = column();
     let clean = s.findings.is_empty();
-    b.append(&text(if clean { "Doctor found nothing wrong" } else { "What was checked" }, "title-2"));
+    let all = !s.checks.iter().any(|c| matches!(c.outcome, Outcome::Unknown(_)));
+    b.append(&text(
+        match (clean, all) {
+            (true, true) => "Doctor found nothing wrong",
+            (true, false) => "Nothing wrong in what Doctor could check",
+            _ => "What was checked",
+        },
+        "title-2",
+    ));
     b.append(&text("Doctor only calls something fine when it could really look at it.", "dim-label"));
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     list.add_css_class("boxed-list");

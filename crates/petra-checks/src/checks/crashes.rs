@@ -128,6 +128,6 @@ mod tests {
         let f = go(run, &h);
         assert_eq!(f.len(), 1);
         assert!(f[0].what.contains("llama-server"));
-        assert_eq!(go(run, &base().cmd(KLOG, 0, "").cmd(last, 0, &lines(&["CPU0: something"])))[0].id, "went-off");
+        assert_eq!(go(run, &base().cmd(KLOG, 0, &calm()).cmd(last, 0, &lines(&["CPU0: something"])))[0].id, "went-off");
     }
 }

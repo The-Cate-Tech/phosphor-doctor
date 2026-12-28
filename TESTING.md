@@ -2,7 +2,7 @@
 
 ## Automatic, on every push
 
-`cargo fmt`, `cargo clippy -D warnings`, 56 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
+`cargo fmt`, `cargo clippy -D warnings`, 57 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
 
 ## Done for 0.1.0 (2026-12-28)
 

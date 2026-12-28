@@ -223,7 +223,7 @@ mod tests {
     use crate::host::Fake;
 
     fn quiet() -> Fake {
-        pc().cmd(KLOG, 0, "").file("/etc/fstab", "").file("/dev/disk/by-uuid/AAAA", "")
+        pc().cmd(KLOG, 0, &calm()).file("/etc/fstab", "").file("/dev/disk/by-uuid/AAAA", "")
     }
 
     #[test]

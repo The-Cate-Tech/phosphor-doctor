@@ -50,7 +50,7 @@ pub fn pc() -> Fake {
         .owned("/home/sam", 0, 1000)
         .cmd("id -Gn", 0, "sam wheel")
         .cmd("getenforce", 0, "Enforcing")
-        .cmd(&format!("{j} -k -b"), 0, "")
+        .cmd(&format!("{j} -k -b"), 0, &log(&["Linux version 6.12.0"]))
         .cmd("dkms status", 0, &format!("nvidia/595.71.05, {now}, x86_64: installed\n"))
         .cmd(&format!("modinfo -k {now} -n nvidia"), 0, "nvidia.ko.xz")
         .cmd("nvidia-smi -L", 0, "GPU 0")

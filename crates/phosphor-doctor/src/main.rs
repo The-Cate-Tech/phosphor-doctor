@@ -179,7 +179,8 @@ fn cmd_scan(args: &[String]) -> Result<u8, String> {
     let many = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
     println!();
     if s.findings.is_empty() {
-        println!("{}", p.green("Doctor found nothing wrong."));
+        let all = !s.checks.iter().any(|c| matches!(c.outcome, Outcome::Unknown(_)));
+        println!("{}", p.green(if all { "Doctor found nothing wrong." } else { "Doctor found nothing wrong in what it could check." }));
     } else {
         let parts: Vec<String> = [(count(Level::Serious), "serious problem"), (count(Level::Problem), "problem"), (count(Level::Note), "note")]
             .into_iter()

@@ -179,7 +179,7 @@ mod tests {
 
     fn card(driver: &str) -> Fake {
         let h = pc()
-            .cmd(KLOG, 0, "")
+            .cmd(KLOG, 0, &calm())
             .file(&format!("{D}/vendor"), "0x10de\n")
             .file(&format!("{D}/class"), "0x030000\n")
             .file(&format!("{D}/device"), "0x2705\n")

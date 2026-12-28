@@ -65,7 +65,14 @@ impl<'a> Ctx<'a> {
 
     /// The kernel's messages since the last start.
     pub fn klog(&self) -> Result<&[String], Skip> {
-        self.klog.get_or_init(|| log(self.h, &["-k", "-b"])).as_deref().map_err(|e| Skip::Unknown(e.clone()))
+        self.klog
+            .get_or_init(|| match log(self.h, &["-k", "-b"]) {
+                // A running kernel has always said something. Silence means there's no log, not that all is well.
+                Ok(l) if l.is_empty() => Err("The system's log has nothing from the kernel, so there's nothing to go by.".into()),
+                l => l,
+            })
+            .as_deref()
+            .map_err(|e| Skip::Unknown(e.clone()))
     }
 }
 
@@ -190,6 +197,10 @@ pub mod testing {
         l.iter().map(|m| serde_json::json!({ "MESSAGE": m }).to_string() + "\n").collect()
     }
     pub const KLOG: &str = "journalctl --no-pager -q -o json --output-fields=MESSAGE -k -b";
+    /// A kernel log in which nothing is wrong.
+    pub fn calm() -> String {
+        lines(&["Linux version 6.12.0"])
+    }
     pub fn pc() -> Fake {
         Fake::new().cmd("id -Gn", 0, "dan wheel\n")
     }
@@ -213,6 +224,14 @@ pub mod testing {
         let mut both = [restart, Finding::new("nvidia-next-kernel", Level::Serious, "Black", "b")];
         hold_restart(&mut both);
         assert!(both[0].by_hand.is_empty() && both[0].what.contains("Don't restart yet"));
+    }
+
+    #[test]
+    fn no_log_is_not_good_news() {
+        let s = scan(&pc().cmd(KLOG, 0, ""), &Options::default(), &|_| {});
+        for id in ["hardware", "crashes"] {
+            assert!(s.checks.iter().any(|c| c.id == id && matches!(c.outcome, Outcome::Unknown(_))), "{id}");
+        }
     }
 
     #[test]
