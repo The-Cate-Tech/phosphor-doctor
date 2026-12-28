@@ -57,8 +57,8 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">clear-package-cache</annotate>
   </action>
   <action id="io.github.the_cate_tech.PhosphorDoctor.remove-old-kernels">
-    <description>Remove old kernels, keeping the newest two</description>
-    <message>Phosphor Doctor needs your permission to remove old kernels, keeping the newest two.</message>
+    <description>Remove old kernels, keeping two</description>
+    <message>Phosphor Doctor needs your permission to remove old kernels, keeping two.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -143,17 +143,6 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">rebuild-start-image</annotate>
-  </action>
-  <action id="io.github.the_cate_tech.PhosphorDoctor.rebuild-package-index">
-    <description>Write the list of installed software again</description>
-    <message>Phosphor Doctor needs your permission to write the list of installed software again.</message>
-    <defaults>
-      <allow_any>auth_admin</allow_any>
-      <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin</allow_active>
-    </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-doctor-helper</annotate>
-    <annotate key="org.freedesktop.policykit.exec.argv1">rebuild-package-index</annotate>
   </action>
   <action id="io.github.the_cate_tech.PhosphorDoctor.undo">
     <description>Take back a change Doctor made</description>

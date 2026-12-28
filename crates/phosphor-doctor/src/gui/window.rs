@@ -440,7 +440,7 @@ impl Window {
                         self.pages.set_visible_child_name("results");
                         self.fill(Some(&id));
                         self.win.present();
-                        self.say(&format!("Phosphor suggests: {}. Read it below and decide.", x.title));
+                        self.say(&format!("Phosphor suggests: {}. Read it, then decide.", x.title));
                         bus::ok(json!({ "shown": true, "ran": false, "command": x.job.line() }))
                     }
                 }

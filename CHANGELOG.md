@@ -5,7 +5,7 @@
 First release, for Rocky and RHEL 10.
 
 - 13 checks: services, free space, starting up, drives, NVIDIA graphics, sound, network, software and updates, SELinux, hardware messages, crashes, the clock, and ownership of your own settings.
-- 17 repairs, each one command, shown and explained word by word before you agree to it. Doctor looks again afterwards. Seven kinds can be taken back.
+- 16 repairs, each one command, shown and explained word by word before you agree to it. Doctor looks again afterwards. Seven kinds can be taken back.
 - A window, and a terminal mode that needs no desktop and works over SSH.
 - "Look deeper" reads what SELinux blocked, with an administrator's password.
 - History that recognizes a problem that comes back and remembers which repair was tried.

@@ -46,10 +46,14 @@ fn helper(args: &[String], terminal: bool) -> Result<serde_json::Value, String> 
         c.spawn().and_then(|c| c.wait_with_output())
     };
     let mut o = if root() { with(&[]) } else { with(&["pkexec"]) };
-    // polkit itself can be what's broken. sudo asks for the same password.
-    let refused = matches!(&o, Ok(x) if x.status.code() == Some(127));
-    if !root() && terminal && (o.is_err() || refused) {
-        eprintln!("The usual way to ask for permission isn't available, so sudo asks instead.");
+    // polkit itself can be what's broken; then sudo asks for the same password. But a
+    // wrong password or a "no" is an answer, and sudo must not get a second chance at it.
+    let broken = match &o {
+        Err(_) => true,
+        Ok(x) => x.status.code() == Some(127) && !refused(&String::from_utf8_lossy(&x.stderr)),
+    };
+    if !root() && terminal && broken {
+        eprintln!("The usual way to ask for permission doesn't work here, so sudo asks instead.");
         o = Command::new("sudo")
             .arg("--")
             .arg(HELPER)
@@ -65,9 +69,15 @@ fn helper(args: &[String], terminal: bool) -> Result<serde_json::Value, String> 
     match o.status.code() {
         Some(0) => serde_json::from_slice(&o.stdout).map_err(|_| "Doctor's helper gave an answer that can't be read".to_string()),
         Some(126) => Err("You didn't give permission, so nothing was changed.".into()),
+        Some(127) if refused(&err) => Err("The password wasn't accepted, or this account isn't allowed to do that. Nothing was changed.".into()),
         Some(127) => Err("Permission couldn't be asked for, so nothing was changed. The command shown can be run in a terminal instead.".into()),
         _ => Err(err.lines().last().unwrap_or("It stopped without saying why").trim_start_matches("phosphor-doctor-helper: ").to_string()),
     }
+}
+
+/// pkexec says 127 both when permission is refused and when it couldn't ask.
+fn refused(err: &str) -> bool {
+    err.contains("Not authorized")
 }
 
 fn done(v: serde_json::Value) -> Done {
@@ -161,4 +171,14 @@ pub fn look_again(f: &Finding, job: &Job, o: &Options) -> Result<Option<Finding>
     }
     let (_, now) = scan_one(&Real, o, &f.check).ok_or("That check doesn't exist")?;
     Ok(now.into_iter().find(|n| n.id == f.id))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_refusal_is_not_a_breakdown() {
+        assert!(super::refused("Error executing command as another user: Not authorized\n\nThis incident has been reported."));
+        assert!(!super::refused("Error executing command as another user: No authentication agent found."));
+        assert!(!super::refused("Error getting authority: Error initializing authority: Could not connect: No such file or directory"));
+    }
 }

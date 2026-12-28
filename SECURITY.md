@@ -8,7 +8,7 @@ Please report security problems privately: open the [Security tab](https://githu
 
 `/usr/libexec/phosphor-doctor-helper` is the only part that runs as root.
 
-- It knows 13 repairs, undo, and reading what SELinux blocked. It takes a name and at most two values, never a command.
+- It knows 12 repairs, undo, and reading what SELinux blocked. It takes a name and at most two values, never a command.
 - Every value is checked for its shape, and most jobs for whether they're called for: a service must have failed, a label must be wrong, a kernel must be installed.
 - Every job needs an administrator's password through polkit. Only reading the log keeps the permission for a few minutes.
 - It drops the caller's environment, uses a fixed search path, and starts tools directly, without a shell.

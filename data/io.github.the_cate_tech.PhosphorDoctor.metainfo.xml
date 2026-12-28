@@ -60,7 +60,7 @@
   <releases>
     <release version="0.1.0" date="2026-12-28">
       <description>
-        <p>First release: 13 checks, 17 repairs that each run one command you can read first, undo, history, a report without your names in it, and the same in the terminal.</p>
+        <p>First release: 13 checks, 16 repairs that each run one command you can read first, undo, history, a report without your names in it, and the same in the terminal.</p>
       </description>
     </release>
   </releases>

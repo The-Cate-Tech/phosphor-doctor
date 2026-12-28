@@ -7,6 +7,7 @@ use crate::host::Host;
 use crate::{Finding, Job, Level};
 use std::collections::BTreeMap;
 
+const RPMDB: &str = "/usr/lib/sysimage/rpm";
 const REPOS: &str = "/etc/yum.repos.d";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,12 +87,26 @@ pub fn run(ctx: &Ctx) -> Answer {
     let mut out = vec![];
     let o = h.run(&["rpm", "-qa", "--qf", "%{NAME}\t%{ARCH}\t%{VERSION}-%{RELEASE}\n"]).map_err(|e| Skip::Unknown(format!("rpm {e}")))?;
     let trouble: Vec<String> = o.err.lines().filter(|l| l.starts_with("error:")).map(String::from).collect();
-    if !trouble.is_empty() || !o.ok() {
-        out.push(
-            Finding::new("package-list-damaged", Level::Serious, "The list of installed software is damaged", "Rocky keeps a list of everything that's installed, and it can't be read properly. Until it's repaired, nothing can be installed or updated. Your files and apps aren't touched by this.")
-                .saw_all(trouble.into_iter().take(6))
-                .fix("Write the list again", "Rebuilds the list from its own records. No software is added or removed.", Job::RebuildPackageIndex),
-        );
+    let count = o.out.lines().count();
+    // Even the smallest Rocky has well over a hundred.
+    let empty = o.ok() && trouble.is_empty() && count < 20;
+    if !trouble.is_empty() || !o.ok() || empty {
+        let mut f = Finding::new(
+            "package-list-damaged",
+            Level::Serious,
+            if empty { "The list of installed software is nearly empty" } else { "The list of installed software is damaged" },
+            "Rocky keeps a list of everything that's installed, and it's no longer right. Your files and apps aren't touched by this, but don't install, update or remove anything until it's repaired. Go slowly here and make a copy first: the usual repair can also leave the list empty.",
+        )
+        .saw_all(trouble.into_iter().take(6))
+        .saw(format!("packages it can still list: {count}"))
+        .hand("First, make a copy of the list:", format!("sudo cp -a {RPMDB} /root/rpm-list-copy"));
+        if !empty {
+            f = f
+                .hand("Then have it written again from its own records:", "sudo rpmdb --rebuilddb")
+                .hand("Now count. A normal desktop has more than a thousand:", "rpm -qa | wc -l");
+        }
+        // Doctor doesn't run this one itself (D30).
+        out.push(f.hand("If that number is close to 0, the repair didn't work. Stop there, keep the copy, and ask for help with a report from Doctor. If you have a backup of the system, the list is in this folder:", format!("ls -la {RPMDB}")));
         return Ok(out);
     }
     let mut have: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
@@ -209,6 +224,7 @@ mod tests {
     const QA: &str = "rpm -qa --qf %{NAME}\t%{ARCH}\t%{VERSION}-%{RELEASE}\n";
     const LOG: &str = "journalctl --no-pager -q -o json --output-fields=MESSAGE -b -u dnf-makecache.service -n 200";
     fn sys(rpms: &str) -> Fake {
+        let rpms = &format!("{rpms}{}", (0..30).map(|n| format!("lib{n}\tx86_64\t1-1\n")).collect::<String>());
         pc().cmd(QA, 0, rpms)
             .cmd(LOG, 0, "")
             .file("/etc/yum.repos.d/rocky.repo", "[baseos]\nname=Rocky\nenabled=1\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/K\n")
@@ -224,7 +240,8 @@ mod tests {
     fn damaged_and_interrupted() {
         assert_eq!(go(run, &sys("bash\tx86_64\t5-1\nbash\tx86_64\t5-2\n"))[0].id, "update-interrupted");
         let f = go(run, &sys("").cmd_err(QA, 0, "error: sqlite failure: SELECT: database disk image is malformed\n"));
-        assert_eq!(f[0].fixes[0].job, Job::RebuildPackageIndex);
+        assert!(f[0].fixes.is_empty() && f[0].by_hand[0].command.starts_with("sudo cp -a"));
+        assert_eq!(go(run, &pc().cmd(QA, 0, "").cmd(LOG, 0, ""))[0].id, "package-list-damaged", "an empty list is not a healthy one");
     }
 
     #[test]

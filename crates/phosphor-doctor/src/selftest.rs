@@ -24,7 +24,7 @@ pub fn run() -> i32 {
     );
     say(
         "the helper refuses what it doesn't know",
-        Job::parse("reboot", &[]).is_err() && Job::parse("restart-service", &["-x".into()]).is_err() && ROOT_JOBS.len() == 13,
+        Job::parse("reboot", &[]).is_err() && Job::parse("restart-service", &["-x".into()]).is_err() && ROOT_JOBS.len() == 12,
     );
     let h = Fake::new().file("/etc/hostname", "bluebird").file("/etc/passwd", "dan:x:1000:1000::/home/dan:/bin/sh");
     let t = Redactor::new(&h).clean("bluebird dan 192.168.7.7 3c:7c:3f:1e:22:9a");

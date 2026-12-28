@@ -41,7 +41,7 @@ sudo dnf install --setopt=install_weak_deps=False phosphor-doctor
 | Clock | wrong, or not kept right |
 | Your files | settings that belong to root after a `sudo` too many |
 
-It can make 17 kinds of repair. Each is one command. Afterwards Doctor looks again and says whether the problem is really gone. Many repairs can be taken back.
+It can make 16 kinds of repair. Each is one command. Afterwards Doctor looks again and says whether the problem is really gone. Many repairs can be taken back.
 
 **When it can't check something, it says so.** It never calls something fine without looking.
 

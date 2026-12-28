@@ -88,7 +88,7 @@ pub fn run(ctx: &Ctx) -> Answer {
                     f = f.fix(
                         "Remove the oldest kernels",
                         format!(
-                            "Uninstalls {} old kernel{} and keeps the newest two. The one running now always stays.",
+                            "Uninstalls {} old kernel{} and keeps two: the newest, and the one running now if that's older.",
                             kernels.len() - 2,
                             if kernels.len() == 3 { "" } else { "s" }
                         ),
@@ -165,8 +165,12 @@ pub fn run(ctx: &Ctx) -> Answer {
                 f = f.hand(format!("Empty your trash. This deletes the {} in it for good:", size(t)), "gio trash --empty");
             }
             f = f.hand("See which of your folders are the biggest:", "du -xh --max-depth=1 ~ | sort -h | tail -n 15");
-        } else {
-            f = f.hand("See which folders are the biggest:", format!("sudo du -xh --max-depth=2 {} | sort -h | tail -n 15", v.at));
+        }
+        if v.at != "/home" {
+            f = f.hand(
+                if v.at == "/" { "See which folders on the whole drive are the biggest:" } else { "See which folders are the biggest:" },
+                format!("sudo du -xh --max-depth=2 {} | sort -h | tail -n 15", v.at),
+            );
         }
         out.push(f);
     }

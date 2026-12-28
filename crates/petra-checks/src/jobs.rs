@@ -25,7 +25,6 @@ pub enum Job {
     DisableRepo { repo: String },
     BuildDriver { tool: String, kernel: String },
     RebuildStartImage { kernel: String },
-    RebuildPackageIndex,
     // As you, without a password.
     RestartMyService { unit: String },
     RestartSound,
@@ -42,7 +41,7 @@ pub const BOOLEANS: [(&str, &str); 4] = [
     ("virt_use_nfs", "lets virtual machines use disks kept on a network share"),
 ];
 
-pub const ROOT_JOBS: [&str; 13] = [
+pub const ROOT_JOBS: [&str; 12] = [
     "restart-service",
     "restart-network",
     "trim-journal",
@@ -55,7 +54,6 @@ pub const ROOT_JOBS: [&str; 13] = [
     "disable-repo",
     "build-driver",
     "rebuild-start-image",
-    "rebuild-package-index",
 ];
 
 fn plain(s: &str, more: &str) -> bool {
@@ -83,7 +81,6 @@ impl Job {
             Job::DisableRepo { .. } => "disable-repo",
             Job::BuildDriver { .. } => "build-driver",
             Job::RebuildStartImage { .. } => "rebuild-start-image",
-            Job::RebuildPackageIndex => "rebuild-package-index",
             Job::RestartMyService { .. } => "restart-my-service",
             Job::RestartSound => "restart-sound",
             Job::Unmute => "unmute",
@@ -126,7 +123,6 @@ impl Job {
             "remove-old-kernels" => Job::RemoveOldKernels,
             "enforce-selinux" => Job::EnforceSelinux,
             "sync-clock" => Job::SyncClock,
-            "rebuild-package-index" => Job::RebuildPackageIndex,
             _ => return Err(format!("no such job: {name}")),
         };
         job.valid()?;
@@ -200,7 +196,7 @@ impl Job {
                 ("remove", "uninstall"),
                 ("--assumeyes", "don't ask again; you agree here instead"),
                 ("--oldinstallonly", "only old copies of packages that are kept in several versions, which means kernels"),
-                ("--setopt=installonly_limit=2", "keep the newest two. The one that's running is never removed"),
+                ("--setopt=installonly_limit=2", "keep two. The newest and the one that's running are never removed"),
             ]),
             Job::FixLabel { path } => p(&[
                 ("restorecon", "puts back the SELinux label a file should have"),
@@ -241,10 +237,6 @@ impl Job {
                 ("--force", "replace the one that's missing or damaged"),
                 ("--kver", "for this kernel:"),
                 (kernel, "the kernel whose start file is broken"),
-            ]),
-            Job::RebuildPackageIndex => p(&[
-                ("rpmdb", "looks after the list of installed software"),
-                ("--rebuilddb", "write that list again from its own records. No software is added or removed"),
             ]),
             Job::RestartSound => p(&[
                 ("systemctl", "the program that starts and stops services"),
@@ -291,12 +283,11 @@ impl Job {
         match self {
             Job::TrimJournal => "This can't be undone: the old log entries are gone. No personal files are touched.",
             Job::ClearPackageCache => "Nothing to undo: dnf downloads a package again if it ever needs it.",
-            Job::RemoveOldKernels => "This can't be undone here, but the newest two kernels stay.",
+            Job::RemoveOldKernels => "This can't be undone here, but two kernels stay.",
             Job::RestartService { .. } | Job::RestartMyService { .. } | Job::RestartNetwork | Job::RestartSound => {
                 "Nothing to undo: a restart changes no settings."
             }
             Job::BuildDriver { .. } => "Nothing to undo: it only adds the driver for that kernel.",
-            Job::RebuildPackageIndex => "Nothing to undo: the list says the same afterwards.",
             _ => "Nothing to undo: it only makes a file again that the PC needs.",
         }
     }
@@ -305,9 +296,7 @@ impl Job {
     pub fn takes(&self) -> Option<&'static str> {
         match self {
             Job::BuildDriver { .. } => Some("This can take several minutes. Don't switch the PC off."),
-            Job::RebuildStartImage { .. } | Job::RemoveOldKernels | Job::RebuildPackageIndex => {
-                Some("This can take a few minutes. Don't switch the PC off.")
-            }
+            Job::RebuildStartImage { .. } | Job::RemoveOldKernels => Some("This can take a few minutes. Don't switch the PC off."),
             Job::RestartNetwork => Some("Your connection drops for a few seconds. If you're connected over SSH, wait for it to come back."),
             _ => None,
         }
@@ -459,7 +448,6 @@ mod tests {
             Job::DisableRepo { repo: s("epel") },
             Job::BuildDriver { tool: s("dkms"), kernel: s("6.12.0-1.el10.x86_64") },
             Job::RebuildStartImage { kernel: s("6.12.0-1.el10.x86_64") },
-            Job::RebuildPackageIndex,
             Job::RestartMyService { unit: s("a@b.service") },
             Job::RestartSound,
             Job::Unmute,

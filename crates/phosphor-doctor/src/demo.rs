@@ -77,7 +77,7 @@ pub fn pc() -> Fake {
         )
         .cmd("nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device", 0, "enp5s0:ethernet:connected:Wired\n")
         .cmd("ip route show default", 0, "default via 192.168.1.1 dev enp5s0")
-        .cmd("rpm -qa --qf %{NAME}\t%{ARCH}\t%{VERSION}-%{RELEASE}\n", 0, "bash\tx86_64\t5-1\n")
+        .cmd("rpm -qa --qf %{NAME}\t%{ARCH}\t%{VERSION}-%{RELEASE}\n", 0, &(0..40).map(|n| format!("lib{n}\tx86_64\t5-1\n")).collect::<String>())
         .cmd("timedatectl show", 0, "NTP=yes\nCanNTP=yes\nNTPSynchronized=yes\n")
         .cmd("coredumpctl list --json=short --no-pager --since=-7d", 1, "")
         .cmd("systemctl --user is-active pipewire.service", 0, "active")

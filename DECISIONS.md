@@ -117,3 +117,11 @@ Replaces the planned PC tower with a heartbeat line.
 ### D29. No restart is offered while the next start is at risk (2026-12-28)
 
 If the newest kernel has no NVIDIA driver, no start file, or fstab wants a missing drive, the "restart is waiting" finding says to wait instead of showing the restart command.
+
+### D30. Doctor doesn't rebuild the package list itself (2026-12-28)
+
+It was a repair until the test in a Rocky 10.3 VM: on a damaged database, `rpmdb --rebuilddb` reported success and left a list with no packages in it. Now Doctor explains it: copy first, rebuild, then count. A nearly empty list is a serious finding too.
+
+### D31. A refused password is final (2026-12-28)
+
+sudo only steps in when polkit itself doesn't work. An early build also tried sudo after a wrong password, which on a PC with password-free sudo made the repair anyway. Found in the same VM test.
