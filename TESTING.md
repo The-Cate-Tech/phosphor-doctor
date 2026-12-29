@@ -2,7 +2,7 @@
 
 ## Automatic, on every push
 
-`cargo fmt`, `cargo clippy -D warnings`, 57 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
+`cargo fmt`, `cargo clippy -D warnings`, 69 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
 
 ## Done for 0.1.0 (2026-12-28)
 
@@ -25,6 +25,20 @@ On a Rocky 10.3 virtual machine with systemd, SELinux enforcing and polkit askin
 | Damaged package list | yes | explained only, see D30 | |
 
 Also: wrong password, "no" at the question, no keyboard, an account that isn't an administrator, polkit switched off (sudo takes over), a clean restart (no false alarm), an installation without GTK, and requests the helper must refuse (healthy service, `/etc/shadow`, a link, `..`, unknown switches).
+
+## Done for 0.2.0 (2026-12-29)
+
+In a Rocky 10.3 container with systemd, GNOME and polkit asking for real passwords, with the RPM installed. Phosphor Local AI's own toolbox code made the calls, reading Doctor's file in `/usr/share/phosphor/tools`. No model was involved, and Local AI has no menu for this yet.
+
+- Switched off: every call refused. `link on` without a keyboard: refused.
+- A service that really failed: found, explained, no user name, computer name or address in the answers.
+- `repair`: "Cancel" changed nothing; a wrong password changed nothing; the right one restarted the service, and Doctor told the caller that the problem was gone.
+- While the question is on screen, other calls for a scan or repair are turned away.
+- Wrong numbers, unknown ids and unknown tools are refused. "2" sent as text means repair 2, not 1.
+- Without a desktop, `repair` returns the command for the user to type.
+- Installed without GTK, upgraded from 0.1.0, removed.
+
+Not tested: undoing a label change with the new link check in place on a real SELinux system (unit test only), and the new texts for corrected hardware errors and stopped drive groups on real hardware.
 
 ## Not yet tested on real hardware
 
