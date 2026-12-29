@@ -125,3 +125,19 @@ It was a repair until the test in a Rocky 10.3 VM: on a damaged database, `rpmdb
 ### D31. A refused password is final (2026-12-28)
 
 sudo only steps in when polkit itself doesn't work. An early build also tried sudo after a wrong password, which on a PC with password-free sudo made the repair anyway. Found in the same VM test.
+
+### D32. The connector is a command, not a server (2026-12-29)
+
+Dennis asked for a tiny connector so local AI can analyse a PC with Doctor and operate it. `phosphor-doctor call TOOL JSON` prints one line of JSON and ends. It needs no open window, no port and no library, and works from any program. If the window is open, the command passes the question on to it. A file in `/usr/share/phosphor/tools` says that Doctor is there; the other Phosphor apps can do the same. The contract is docs/CONNECTOR.md.
+
+### D33. An AI may ask for a repair; a person's click runs it (2026-12-29)
+
+Replaces the part of D26 where a repair was only shown. The AI now also hears how it ended, so it can go on helping. D6 stands: there's no switch that lets a repair run without the person. A log line can hold text written to fool a model, and a small model can be wrong; the question on screen is what stands between those and an administrator's command. It says who asked, and Cancel is the default. One question at a time.
+
+### D34. What goes to a model is redacted (2026-12-29)
+
+0.1.0 handed findings over as they were, "because it stays here". But Local AI can use a model on another computer. So the connector takes out the same things as the report. Ids that hold a path are rewritten too, and Doctor recognizes both forms.
+
+### D35. Looking at one part says the same as a full scan (2026-12-29)
+
+`explain`, `fix` and the look after a repair run one check. They must use the same names as a scan, hold back a restart for the same reasons (D29), and never take "couldn't look" for "gone" (D20). All three went wrong in 0.1.0.

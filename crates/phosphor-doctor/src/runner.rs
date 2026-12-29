@@ -7,7 +7,7 @@ use crate::text::now;
 use petra_checks::checks::selinux::Denial;
 use petra_checks::host::run_for;
 use petra_checks::jobs::{perform, quoted, Job, Record};
-use petra_checks::{scan_one, Finding, Host, Options, Real};
+use petra_checks::{scan_one, Finding, Host, Options, Outcome, Real, Scan};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -169,12 +169,63 @@ pub fn look_again(f: &Finding, job: &Job, o: &Options) -> Result<Option<Finding>
     if let Some(gone) = gone {
         return Ok((!gone).then(|| f.clone()));
     }
-    let (_, now) = scan_one(&Real, o, &f.check).ok_or("That check doesn't exist")?;
-    Ok(now.into_iter().find(|n| n.id == f.id))
+    let (seen, now) = scan_one(&Real, o, &f.check).ok_or("That check doesn't exist")?;
+    still(f, job, &seen.outcome, now)
+}
+
+/// Not being able to look isn't the same as gone (D20).
+fn still(f: &Finding, job: &Job, seen: &Outcome, now: Vec<Finding>) -> Result<Option<Finding>, String> {
+    match (now.into_iter().find(|n| n.id == f.id), seen) {
+        (Some(n), _) => Ok(Some(n)),
+        // This check always says so without the security log; that SELinux is on, it did see.
+        (None, Outcome::Unknown(_)) if matches!(job, Job::EnforceSelinux) => Ok(None),
+        (None, Outcome::Unknown(why)) => Err(format!("Doctor couldn't look again, so it can't say whether that helped. {why}")),
+        (None, _) => Ok(None),
+    }
+}
+
+/// A finding of an earlier scan as it is now, before anything is done about it.
+pub fn refresh(old: &Finding, scan: &Scan) -> Result<(Finding, Options), String> {
+    let o = Options { online: scan.online, denials: None };
+    // From the security log: looking again would ask for a password just to read. The
+    // helper makes sure the repair is still called for before it does anything.
+    if old.check == "selinux" && scan.deep && !matches!(old.id.as_str(), "selinux-off" | "selinux-watching") {
+        return Ok((old.clone(), o));
+    }
+    let (seen, now) = scan_one(&Real, &o, &old.check).ok_or("That check doesn't exist any more")?;
+    match (now.into_iter().find(|f| f.id == old.id), seen.outcome) {
+        (Some(f), _) => Ok((f, o)),
+        (None, Outcome::Unknown(why)) => Err(format!("Doctor can't look at \u{201c}{}\u{201d} right now. {why}", old.title)),
+        (None, _) => Err(format!("\u{201c}{}\u{201d} is no longer there. Nothing to repair.", old.title)),
+    }
+}
+
+/// For the history: helped, didn't, or couldn't be seen.
+pub fn helped(worked: bool, after: &Result<Option<Finding>, String>) -> Option<bool> {
+    match after {
+        _ if !worked => Some(false),
+        Ok(left) => Some(left.is_none()),
+        Err(_) => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use petra_checks::Level;
+
+    #[test]
+    fn not_seeing_it_is_not_the_same_as_gone() {
+        let f = Finding::new("no-way-out", Level::Problem, "t", "w");
+        let blind = Outcome::Unknown("The ip command didn't answer".into());
+        let fine = Outcome::Fine(String::new());
+        assert!(still(&f, &Job::RestartNetwork, &blind, vec![]).is_err());
+        assert_eq!(still(&f, &Job::EnforceSelinux, &blind, vec![]), Ok(None));
+        assert_eq!(still(&f, &Job::RestartNetwork, &fine, vec![]), Ok(None));
+        assert_eq!(still(&f, &Job::RestartNetwork, &fine, vec![f.clone()]), Ok(Some(f.clone())));
+        assert_eq!((helped(true, &Err("x".into())), helped(false, &Ok(None)), helped(true, &Ok(None))), (None, Some(false), Some(true)));
+    }
+
     #[test]
     fn a_refusal_is_not_a_breakdown() {
         assert!(super::refused("Error executing command as another user: Not authorized\n\nThis incident has been reported."));

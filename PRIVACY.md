@@ -8,5 +8,5 @@
 - **The security log** is read only when you choose "Look deeper" and give an administrator's password.
 - **Reports** are made on this PC, shown to you first, and never sent by Doctor. It takes out the computer's name, account names, home folders, IP and MAC addresses, serial numbers, IDs, email addresses, Tailscale names, Wi-Fi and VPN names, and values after words like `password=`. **It can only remove what it recognizes. Read a report before you share it.** Names of drives' folders, apps and services stay in, because they are usually the point.
 - **History** stays in your home folder, readable only by you. The list of changes made as administrator (`/var/lib/phosphor-doctor/journal.jsonl`) can be read by other accounts on the same PC.
-- **AI:** none inside Doctor. Phosphor Link is off by default and only reachable from your own account on this PC. What it hands over is not redacted, because it stays here.
+- **AI:** none inside Doctor. Phosphor Link is off by default and only reachable from your own account on this PC. What it hands to Phosphor Local AI has the same things taken out as a report, because the model may run on another computer. Local AI's own settings decide where that is.
 - **Proof:** CI runs the self-test and a full scan with networking removed (`unshare -rn`).

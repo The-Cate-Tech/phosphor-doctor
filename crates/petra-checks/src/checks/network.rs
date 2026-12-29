@@ -39,6 +39,12 @@ pub fn run(ctx: &Ctx) -> Answer {
             )]);
         }
     }
+    // Without NetworkManager's list there's no telling a missing card from a missing answer.
+    if !out_there {
+        if let Err(e) = &nm {
+            return Err(Skip::Unknown(format!("nmcli {e}")));
+        }
+    }
     let devices: Vec<Vec<String>> = nm.as_ref().map(|o| o.out.lines().map(fields).filter(|f| f.len() >= 3).collect()).unwrap_or_default();
     let real = |f: &&Vec<String>| matches!(f[1].as_str(), "wifi" | "ethernet" | "gsm" | "bt" | "bond" | "bridge" | "vlan" | "team");
     let shown: Vec<String> = devices.iter().filter(real).map(|f| format!("{} ({}): {}", f[0], f[1], f[2])).collect();
@@ -126,24 +132,24 @@ pub fn run(ctx: &Ctx) -> Answer {
         );
     }
     if out.is_empty() && ctx.o.online {
-        out.extend(online(ctx));
+        out.extend(online(ctx)?);
     }
     Ok(out)
 }
 
-fn online(ctx: &Ctx) -> Option<Finding> {
+fn online(ctx: &Ctx) -> Result<Option<Finding>, Skip> {
     let r = ctx.h.run(&["curl", "-sS", "-o", "/dev/null", "--max-time", "12", "-w", "%{http_code}", ONLINE]);
     let o = match r {
-        Ok(o) if o.ok() => return None,
+        Ok(o) if o.ok() => return Ok(None),
         Ok(o) => o,
-        Err(_) => return None,
+        Err(e) => return Err(Skip::Unknown(format!("The internet test couldn't run: curl {e}"))),
     };
     let (id, title, what) = match o.code {
         Some(6) => ("names-fail", "Websites can't be found by name", "The PC is connected, but nobody answers when it asks where a website is (DNS). Often that's the router: switch it off and on. A VPN that's half connected does it too."),
         Some(35 | 51 | 58 | 60) => ("secure-fail", "Secure connections are refused", "A website answered, but its certificate wasn't accepted. A wrong clock is the usual cause. On hotel or school Wi-Fi, a sign-in page may be in the way: open a browser."),
         _ => ("no-internet", "The internet can't be reached", "The PC is connected to your network, but nothing beyond it answers. See whether other devices are online. If not, it's the router or the provider."),
     };
-    Some(Finding::new(id, Level::Problem, title, what).saw(o.err.trim()))
+    Ok(Some(Finding::new(id, Level::Problem, title, what).saw(o.err.trim())))
 }
 
 /// nmcli's own format: `:` between fields, `\:` inside one.
@@ -212,5 +218,9 @@ mod tests {
         assert!(go(run, &h).is_empty());
         let o = crate::Options { online: true, ..Default::default() };
         assert_eq!(run(&Ctx::new(&h, &o)).ok().unwrap()[0].id, "names-fail");
+        // Asked for, but it couldn't run: that isn't "connected and fine".
+        assert!(matches!(run(&Ctx::new(&net(UP, GW, Some("nameserver 1.2.3.4")), &o)), Err(Skip::Unknown(_))));
+        let bare = pc().cmd("ip route show default", 0, "");
+        assert!(matches!(run(&Ctx::new(&bare, &o)), Err(Skip::Unknown(_))), "no nmcli isn't no network card");
     }
 }

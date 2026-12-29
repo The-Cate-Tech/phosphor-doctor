@@ -3,6 +3,7 @@
 //! Services that systemd started and that failed.
 
 use super::{log, Answer, Ctx, Skip};
+use crate::jobs::quoted;
 use crate::{Finding, Job, Level};
 use std::collections::HashMap;
 
@@ -118,7 +119,9 @@ fn describe(ctx: &Ctx, u: Unit) -> Finding {
 
     let which = if u.mine { "--user-unit" } else { "-u" };
     let said = log(ctx.h, &["-b", which, &u.name, "-n", "8"]).unwrap_or_default();
-    let show_cmd = format!("{}journalctl -b {} {} -n 50", if u.mine { "" } else { "sudo " }, which, u.name);
+    // Names of mounts have backslashes in them, which a terminal would swallow.
+    let typed = quoted(std::slice::from_ref(&u.name));
+    let show_cmd = format!("{}journalctl -b {} {typed} -n 50", if u.mine { "" } else { "sudo " }, which);
     let mount = u.name.ends_with(".mount");
     let id = format!("{}-{short}", if u.mine { "my-service" } else { "service" });
 
@@ -154,10 +157,13 @@ fn describe(ctx: &Ctx, u: Unit) -> Finding {
     } else if own_file {
         f = f.hand(
             "Its settings need correcting. This opens them in an editor:",
-            format!("{}systemctl {}edit --full {}", if u.mine { "" } else { "sudo " }, if u.mine { "--user " } else { "" }, u.name),
+            format!("{}systemctl {}edit --full {typed}", if u.mine { "" } else { "sudo " }, if u.mine { "--user " } else { "" }),
         );
-    } else {
-        f = f.hand("See which package it came from. Reinstalling that usually repairs it:", format!("rpm -qf {}", get("FragmentPath")));
+    } else if !get("FragmentPath").is_empty() {
+        f = f.hand(
+            "See which package it came from. Reinstalling that usually repairs it:",
+            format!("rpm -qf {}", quoted(&[get("FragmentPath").to_string()])),
+        );
     }
     f.hand("Read more of what it said:", show_cmd)
 }
@@ -197,6 +203,15 @@ mod tests {
         assert!(f[0].fixes.is_empty());
         assert!(f[0].what.contains("/usr/bin/nope") && f[0].what.contains("isn't on this PC"));
         assert!(f[0].by_hand[0].command.contains("edit --full a.service"));
+    }
+
+    #[test]
+    fn commands_to_copy_survive_a_terminal() {
+        let show = "Result=exit-code\nExecMainCode=1\nExecMainStatus=203\nExecStart={ path=/nope ; }\nFragmentPath=\n";
+        let f = go(run, &with(r"mnt-my\\x2dfilms.mount", "").cmd("x", 0, ""));
+        assert!(f[0].by_hand.last().unwrap().command.contains(r"'mnt-my\x2dfilms.mount'"), "{:?}", f[0].by_hand);
+        let f = go(run, &with("run-r1.service", show));
+        assert!(f[0].by_hand.iter().all(|h| h.command.trim_end() != "rpm -qf"));
     }
 
     #[test]

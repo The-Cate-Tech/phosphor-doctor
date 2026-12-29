@@ -36,7 +36,7 @@ Jobs that don't need root (sound, Wi-Fi radio, your own services) run as you and
 
 ## Phosphor Link
 
-JSON lines, one request per line: `{"id": 1, "tool": "findings", "args": {}}`. Tools: `scan`, `findings`, `explain`, `propose_fix`, `report_redacted`. `phosphor-doctor --tool-schema` prints them for any model runner. `propose_fix` opens one of Doctor's own repairs on the screen and returns; it never runs one.
+`phosphor-doctor call TOOL JSON` is the way in; docs/CONNECTOR.md describes it for other programs. `connector.rs` answers what only looks. If the window is open, the question goes to it over the socket, as JSON lines: `{"id": 1, "tool": "findings", "args": {}}`. `repair` always goes to the window, opening it if needed, and waits for the person's answer.
 
 ## For other programs
 

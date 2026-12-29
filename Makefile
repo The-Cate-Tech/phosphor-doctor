@@ -37,6 +37,7 @@ install:
 	install -Dm644 data/$(ID).policy $(DESTDIR)/usr/share/polkit-1/actions/$(ID).policy
 	install -Dm644 data/$(ID).desktop $(DESTDIR)$(PREFIX)/share/applications/$(ID).desktop
 	install -Dm644 data/$(ID).metainfo.xml $(DESTDIR)$(PREFIX)/share/metainfo/$(ID).metainfo.xml
+	install -Dm644 data/phosphor-doctor.tools.json $(DESTDIR)/usr/share/phosphor/tools/phosphor-doctor.json
 	install -Dm644 docs/phosphor-doctor.1 $(DESTDIR)$(PREFIX)/share/man/man1/phosphor-doctor.1
 	install -Dm644 data/icons/hicolor/scalable/apps/$(ID).svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(ID).svg
 	for z in $(SIZES); do \
@@ -48,6 +49,7 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/phosphor-doctor $(DESTDIR)$(LIBEXEC)/phosphor-doctor-window $(DESTDIR)$(LIBEXEC)/phosphor-doctor-helper \
 	      $(DESTDIR)/usr/share/polkit-1/actions/$(ID).policy $(DESTDIR)$(PREFIX)/share/applications/$(ID).desktop \
 	      $(DESTDIR)$(PREFIX)/share/metainfo/$(ID).metainfo.xml $(DESTDIR)$(PREFIX)/share/man/man1/phosphor-doctor.1 \
+	      $(DESTDIR)/usr/share/phosphor/tools/phosphor-doctor.json \
 	      $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(ID).svg
 	for z in $(SIZES); do rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/$${z}x$${z}/apps/$(ID).png; done
 

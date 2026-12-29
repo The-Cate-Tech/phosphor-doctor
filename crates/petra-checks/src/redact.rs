@@ -11,6 +11,7 @@ pub struct Redactor {
     /// Words known to be private on this PC, longest first.
     words: Vec<(String, String)>,
     rules: Vec<(Regex, &'static str)>,
+    home: Regex,
     seen: HashMap<String, String>,
     count: HashMap<&'static str, usize>,
 }
@@ -94,11 +95,14 @@ impl Redactor {
         let r = |s: &str| Regex::new(s).unwrap();
         let rules = vec![
             (r(r"(?i)\b(password|passwd|passphrase|token|secret|api[_-]?key|psk)(\s*[=:]\s*)\S+"), "secret"),
+            (r(r"(?i)(--(?:password|passwd|passphrase|token|secret|api-?key)|\bbearer)(\s+)\S+"), "secret"),
             (r(r"(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@"), "login"),
             (r(r"(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b"), "email"),
             (r(r"(?i)\b[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\b"), "tailnet name"),
             (r(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"), "id"),
             (r(r"(?i)\b(?:[0-9a-f]{2}[:-]){5,}[0-9a-f]{2}\b"), "MAC"),
+            // USB network adapters are named after their address.
+            (r(r"\b(?:en|wl|ww)x[0-9a-f]{12}\b"), "network card"),
             (
                 r(
                     r"(?i)(?:\b[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|(?:\b[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}\b)?",
@@ -109,7 +113,8 @@ impl Redactor {
             (r(r"(?i)\b[0-9a-f]{32}\b"), "id"),
             (r(r"\b(?:SHA256:)[A-Za-z0-9+/=]{20,}"), "key"),
         ];
-        Redactor { words, rules, seen: HashMap::new(), count: HashMap::new() }
+        let home = r(r"((?:^|[^\w.-])(?:/var)?(?:/home|/run/media)/)[^/\s\[\]:,;'\x22)]+");
+        Redactor { words, rules, home, seen: HashMap::new(), count: HashMap::new() }
     }
 
     pub fn clean(&mut self, text: &str) -> String {
@@ -141,7 +146,8 @@ impl Redactor {
         for (w, with) in &self.words {
             t = whole_word(&t, w, with);
         }
-        t
+        // Account names that are too short or too common to look for everywhere.
+        self.home.replace_all(&t, "$1[user]").into_owned()
     }
 }
 
@@ -221,6 +227,18 @@ mod tests {
             assert!(!t.to_lowercase().contains(&bad.to_lowercase()), "{bad} is still in:\n{t}");
         }
         assert_eq!(t.matches("[IP 1]").count(), 2, "the same address keeps its stand-in:\n{t}");
+    }
+
+    #[test]
+    fn short_names_and_hidden_addresses() {
+        let mut r = Redactor::new(&Fake::new().file("/etc/passwd", "ed:x:1000:1000::/home/ed:/bin/bash\n"));
+        assert_eq!(r.clean("/home/ed/.config on /run/media/ed/Films"), "/home/[user]/.config on /run/media/[user]/Films");
+        assert_eq!(r.clean("enx3c7c3f1e229a (ethernet)"), "[network card 1] (ethernet)");
+        assert_eq!(
+            r.clean("curl -H 'Authorization: Bearer abc.def' --password hunter2 -v"),
+            "curl -H 'Authorization: Bearer [removed] --password [removed] -v"
+        );
+        assert_eq!(r.clean("/usr/share/home/x /home is full"), "/usr/share/home/x /home is full");
     }
 
     #[test]

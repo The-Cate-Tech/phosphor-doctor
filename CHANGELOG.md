@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 (2026-12-29)
+
+**A connector for Phosphor Local AI.** Off until you switch on Phosphor Link in Settings, or type `phosphor-doctor link on`.
+
+- `phosphor-doctor call TOOL` answers one question at a time: scan, findings, explain, repair, history, report. The window doesn't have to be open.
+- `repair` puts one of Doctor's own repairs on your screen, says that your AI asked for it, runs it only if you agree, and tells the AI how it went.
+- Answers no longer contain your names, addresses and serial numbers, because the model may run on another computer.
+- A small file in `/usr/share/phosphor/tools` lets Local AI find Doctor. See [docs/CONNECTOR.md](docs/CONNECTOR.md).
+
+**Fixed, after reading every line again:**
+
+- After a repair, Doctor said "the problem is gone" when it wasn't able to look again. It now says that it couldn't look.
+- `explain` could suggest a restart that a full scan holds back because the next start is at risk.
+- When two findings had the same name, `explain` and `fix` said the second one was gone.
+- Errors the processor or memory corrected by itself were shown as a serious hardware fault. They're a note now.
+- A drive of its own under `/var/lib` (Jellyfin's, for example) was never checked for free space.
+- A drive group that isn't running was described as if its files could still be reached.
+- "No network card" when NetworkManager's tool didn't answer, and "fine" when the internet test or the list of crashes couldn't be read.
+- Commands to copy lost the backslashes in the names of some mounts, and one could be left without its file name.
+- Undoing a label change no longer follows a folder that was swapped for a link.
+- "Set the clock from the internet" is refused if that's already on, so undo can't switch off what was on before.
+- Reports also lose short account names in paths, addresses hidden in the names of USB network adapters, and passwords given as `--password x` or `Bearer x`.
+- The window can be closed during a scan, and doesn't get stuck after a mistake of Doctor's own.
+
 ## 0.1.0 (2026-12-28)
 
 First release, for Rocky and RHEL 10.

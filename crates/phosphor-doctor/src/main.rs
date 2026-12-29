@@ -3,11 +3,11 @@
 //! Phosphor Doctor in the terminal. Works without a desktop, over SSH, and at the
 //! text screen you land on when graphics are what broke. Links no GTK on purpose (D16).
 
-use petra_checks::{scan, scan_one, Finding, Fix, Level, Options, Outcome, Real, Scan, CHECKS};
+use petra_checks::{scan, Finding, Fix, Level, Options, Outcome, Real, Scan, CHECKS};
 use phosphor_doctor::history::{changes, History};
 use phosphor_doctor::settings::Settings;
 use phosphor_doctor::text::{tame, when, wrap};
-use phosphor_doctor::{bus, report, runner, selftest, BYLINE, HOME_PAGE, VERSION};
+use phosphor_doctor::{bus, connector, report, runner, selftest, BYLINE, HOME_PAGE, VERSION};
 use std::io::{IsTerminal, Write};
 use std::process::{Command, ExitCode};
 
@@ -26,6 +26,8 @@ const HELP: &str = "Phosphor Doctor: finds what's wrong with this PC and says it
   phosphor-doctor report           a report for asking for help, without your names and addresses
       --ai                         with instructions for an AI assistant on top
       --save FILE                  write it to a file
+  phosphor-doctor link [on|off]    let Phosphor Local AI ask Doctor things (off at first)
+  phosphor-doctor call TOOL [JSON] what Phosphor Local AI runs: one question, one answer
   phosphor-doctor --selftest       check that Doctor itself works here
   phosphor-doctor --tool-schema    what Phosphor and local AI models can ask it
   phosphor-doctor --version
@@ -99,6 +101,8 @@ fn main() -> ExitCode {
         Some("fix") => cmd_fix(&args[1..]),
         Some("history") => cmd_history(),
         Some("undo") => cmd_undo(&args[1..]),
+        Some("link") => cmd_link(&args[1..]),
+        Some("call") => cmd_call(&args[1..]),
         Some("report") => cmd_report(&args[1..]),
         Some(x) => {
             eprintln!("phosphor-doctor: there's no command {x:?}\n\n{HELP}");
@@ -117,10 +121,7 @@ fn main() -> ExitCode {
 
 /// The window if there is a desktop, else a scan right here.
 fn open() -> ExitCode {
-    let desktop = ["WAYLAND_DISPLAY", "DISPLAY"].iter().any(|v| std::env::var_os(v).is_some_and(|v| !v.is_empty()));
-    let beside = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.join("phosphor-doctor-window")));
-    let window = [Some(std::path::PathBuf::from("/usr/libexec/phosphor-doctor-window")), beside].into_iter().flatten().find(|p| p.exists());
-    if let (true, Some(w)) = (desktop, window) {
+    if let Some(w) = phosphor_doctor::window() {
         match Command::new(w).status() {
             Ok(s) if s.success() => return ExitCode::SUCCESS,
             // 127: a library the window needs isn't there.
@@ -206,7 +207,7 @@ fn cmd_scan(args: &[String]) -> Result<u8, String> {
         println!("\n{}", p.bold("Checked and fine:"));
         for c in &s.checks {
             match &c.outcome {
-                Outcome::Fine(w) => println!("  {}: {w}", c.title),
+                Outcome::Fine(w) => println!("  {}: {}", c.title, tame(w)),
                 Outcome::Absent(w) => println!("  {}", p.dim(&format!("{}: {w}", c.title))),
                 _ => {}
             }
@@ -243,15 +244,7 @@ fn find(what: &str) -> Result<(Finding, Options), String> {
             },
         },
     };
-    let o = Options { online: last.scan.online, denials: None };
-    // From the security log: looking again would ask for a password just to read. The
-    // helper makes sure the repair is still called for before it does anything.
-    if old.check == "selinux" && last.scan.deep && !matches!(old.id.as_str(), "selinux-off" | "selinux-watching") {
-        return Ok((old.clone(), o));
-    }
-    let (_, now) = scan_one(&Real, &o, &old.check).ok_or("That check doesn't exist any more")?;
-    let f = now.into_iter().find(|f| f.id == old.id).ok_or(format!("\u{201c}{}\u{201d} is no longer there. Nothing to repair.", old.title))?;
-    Ok((f, o))
+    runner::refresh(old, &last.scan)
 }
 
 fn cmd_explain(args: &[String]) -> Result<u8, String> {
@@ -285,10 +278,10 @@ fn cmd_explain(args: &[String]) -> Result<u8, String> {
 }
 
 fn teach(p: &Say, x: &Fix) {
-    println!("    {}", p.green(&x.job.line()));
+    println!("    {}", p.green(&tame(&x.job.line())));
     let parts = x.job.parts();
     let w = parts.iter().map(|q| q.0.chars().count()).max().unwrap_or(0).min(30);
-    for (word, about) in &parts {
+    for (word, about) in parts.iter().map(|q| (tame(&q.0), &q.1)) {
         println!("      {word:<w$}  {}", p.dim(about));
     }
     println!();
@@ -354,12 +347,12 @@ fn cmd_fix(args: &[String]) -> Result<u8, String> {
     }
     let mut log = History::open();
     if !d.worked {
-        log.tried(&f.check, &f.id, &f.title, &x.title, false);
+        log.tried(&f.check, &f.id, &f.title, &x.title, Some(false));
         println!("{}", p.c("1;31", "The command reported an error, so this may not be repaired."));
         return Ok(1);
     }
     let after = runner::look_again(&f, &x.job, &o);
-    log.tried(&f.check, &f.id, &f.title, &x.title, !matches!(after, Ok(Some(_))));
+    log.tried(&f.check, &f.id, &f.title, &x.title, runner::helped(d.worked, &after));
     let code = match after {
         Ok(None) => {
             println!("{}", p.green("Done. Doctor looked again, and the problem is gone."));
@@ -449,12 +442,61 @@ fn cmd_history() -> Result<u8, String> {
         };
         let more = match (&e.repair, e.worked) {
             (Some(r), Some(true)) => format!(": {r}"),
+            (Some(r), None) => format!(": {r} (result not seen yet)"),
             (Some(r), _) => format!(": {r} (didn't solve it)"),
             _ => String::new(),
         };
         println!("  {}  {what}  {}{more}", when(e.time), tame(&e.title));
     }
     Ok(0)
+}
+
+fn cmd_link(args: &[String]) -> Result<u8, String> {
+    let mut s = Settings::load();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => {}
+        [w @ ("on" | "off")] => {
+            // The one thing a program on the other end must not decide for itself.
+            if w == "on" && !std::io::stdin().is_terminal() {
+                return Err("Switching Phosphor Link on needs a person at the keyboard.".into());
+            }
+            s.bus = w == "on";
+            s.save();
+            if Settings::load().bus != s.bus {
+                return Err("The setting couldn't be saved in your home folder.".into());
+            }
+        }
+        _ => return Err("Use: phosphor-doctor link on, or: phosphor-doctor link off".into()),
+    }
+    let p = Say::new();
+    println!("Phosphor Link is {}.", if s.bus { "on" } else { "off" });
+    p.wrap(
+        if s.bus {
+            "Phosphor Local AI can scan, read what was found (without your names and addresses), and ask for one of Doctor's repairs. Nothing runs until you agree to it in Doctor's window."
+        } else {
+            "Nothing can ask Doctor anything. Switch it on with: phosphor-doctor link on"
+        },
+        "",
+    );
+    Ok(0)
+}
+
+/// Always one line of JSON, also when something is wrong: a program reads this.
+fn cmd_call(args: &[String]) -> Result<u8, String> {
+    let more = match args.get(1).map(|a| a.trim()).filter(|a| !a.is_empty()) {
+        None => Ok(serde_json::json!({})),
+        Some(t) => {
+            serde_json::from_str::<serde_json::Value>(t).ok().filter(|v| v.is_object()).ok_or("The part after the tool's name must be a JSON object")
+        }
+    };
+    let a = match (args.first(), more) {
+        _ if args.len() > 2 => bus::err("Give one tool and one JSON object"),
+        (None, _) => bus::err("Which tool? phosphor-doctor --tool-schema lists them"),
+        (_, Err(e)) => bus::err(e),
+        (Some(t), Ok(v)) => connector::call(t, v, Settings::load().bus),
+    };
+    println!("{a}");
+    Ok(u8::from(a["ok"] != true))
 }
 
 fn cmd_report(args: &[String]) -> Result<u8, String> {

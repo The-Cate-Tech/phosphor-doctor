@@ -9,11 +9,12 @@ use phosphor_doctor::bus::{self, Bus, Request};
 use phosphor_doctor::history::History;
 use phosphor_doctor::settings::Settings;
 use phosphor_doctor::text::when;
-use phosphor_doctor::{demo, report, runner, APP_ID, BYLINE, VERSION};
-use serde_json::json;
+use phosphor_doctor::{connector, demo, report, runner, APP_ID, BYLINE, VERSION};
+use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::Sender;
 
 pub struct Window {
     pub app: adw::Application,
@@ -24,6 +25,12 @@ pub struct Window {
     pub bus: RefCell<Option<Bus>>,
     pub scan: RefCell<Scan>,
     pub busy: Cell<bool>,
+    /// Something is being changed right now, so the window has to stay.
+    pub changing: Cell<bool>,
+    /// A repair that an AI asked for is waiting for an answer on screen.
+    asking: Cell<bool>,
+    /// The button and the place for the result of each repair on the page.
+    pub cards: RefCell<Vec<(gtk::Button, gtk::Box)>>,
     pages: gtk::Stack,
     split: adw::NavigationSplitView,
     list: gtk::ListBox,
@@ -187,6 +194,9 @@ impl Window {
             bus: RefCell::default(),
             scan: RefCell::default(),
             busy: Cell::new(false),
+            changing: Cell::new(false),
+            asking: Cell::new(false),
+            cards: RefCell::default(),
             pages,
             split,
             list,
@@ -247,7 +257,7 @@ impl Window {
         });
         let w = Rc::downgrade(self);
         self.win.connect_close_request(move |_| {
-            let Some(w) = w.upgrade().filter(|w| w.busy.get()) else { return glib::Propagation::Proceed };
+            let Some(w) = w.upgrade().filter(|w| w.changing.get()) else { return glib::Propagation::Proceed };
             w.say("A repair is still running. Close Doctor when it's done.");
             glib::Propagation::Stop
         });
@@ -260,7 +270,19 @@ impl Window {
     /// One thing at a time: while something runs, nothing else can be started.
     pub fn set_busy(&self, on: bool) {
         self.busy.set(on);
+        if !on {
+            self.changing.set(false);
+        }
         self.actions.borrow().iter().for_each(|a| a.set_enabled(!on));
+    }
+
+    /// After a mistake of Doctor's own: be usable again.
+    pub fn unstick(&self) {
+        self.asking.set(false);
+        self.set_busy(false);
+        if self.pages.visible_child_name().as_deref() == Some("looking") {
+            self.pages.set_visible_child_name("welcome");
+        }
     }
 
     pub fn start(self: &Rc<Self>, deep: bool, online: bool) {
@@ -422,60 +444,133 @@ impl Window {
         Ok(())
     }
 
+    /// `phosphor-doctor link on` in a terminal counts for a window that's already open too.
+    pub fn relink(&self) {
+        let on = Settings::load().bus;
+        if on != self.bus.borrow().is_some() {
+            self.settings.borrow_mut().bus = on;
+            if let Err(e) = self.link(on) {
+                self.say(&format!("Phosphor Link is off: {e}"));
+            }
+        }
+    }
+
+    /// The scan on screen, or the last one if this window hasn't looked yet.
+    fn latest(&self) -> Option<(Scan, Option<u64>)> {
+        let s = self.scan.borrow();
+        if !s.checks.is_empty() {
+            return Some((s.clone(), None));
+        }
+        History::open().last().filter(|_| !demo::on()).map(|l| (l.scan, Some(l.time)))
+    }
+
     fn answer(self: &Rc<Self>, r: Request) {
-        let id = r.args["id"].as_str().unwrap_or("").to_string();
-        let have = self.scan.borrow().findings.iter().find(|f| f.id == id).cloned();
-        let list = |s: &Scan| {
-            json!({ "findings": s.findings.iter().map(|f| json!({ "id": f.id, "level": f.level, "title": f.title, "what": f.what, "repairs": f.fixes.len() })).collect::<Vec<_>>(),
-            "could_not_check": s.checks.iter().filter_map(|c| match &c.outcome { Outcome::Unknown(w) => Some(json!({ "part": c.title, "why": w })), _ => None }).collect::<Vec<_>>() })
+        let Request { tool, args, reply } = r;
+        let no = |e: &str| {
+            let _ = reply.send(bus::err(e));
         };
-        let a = match r.tool.as_str() {
-            "scan" if self.busy.get() => bus::err("Doctor is busy. Try again in a moment"),
-            "scan" => {
-                let (w, reply, online) = (self.clone(), r.reply, self.settings.borrow().online);
-                self.set_busy(true);
-                work(
-                    move || look(false, online).0,
-                    move |s| {
-                        w.set_busy(false);
-                        let _ = reply.send(bus::ok(list(&s)));
-                        w.show(s);
-                    },
-                );
-                return;
+        if !Settings::load().bus {
+            no(connector::OFF);
+            self.relink();
+            return;
+        }
+        if tool == "scan" {
+            if self.busy.get() || self.asking.get() {
+                return no("Doctor is busy, or waiting for the user's answer. Try again in a moment");
             }
-            "findings" => bus::ok(list(&self.scan.borrow())),
-            "explain" | "propose_fix" if have.is_none() => bus::err("No finding has that id. Use scan or findings first"),
-            "explain" => {
-                let f = have.unwrap();
-                bus::ok(json!({ "finding": f, "commands": f.fixes.iter().map(|x| x.job.line()).collect::<Vec<_>>() }))
-            }
-            "propose_fix" => {
-                let (f, n) = (have.unwrap(), r.args["fix"].as_u64().unwrap_or(1) as usize);
-                match f.fixes.get(n.wrapping_sub(1)) {
-                    None => bus::err("Doctor has no such repair for this"),
-                    Some(x) => {
-                        self.pages.set_visible_child_name("results");
-                        self.fill(Some(&id));
-                        self.win.present();
-                        self.say(&format!("Phosphor suggests: {}. Read it, then decide.", x.title));
-                        bus::ok(json!({ "shown": true, "ran": false, "command": x.job.line() }))
-                    }
+            let (w, online) = (self.clone(), self.settings.borrow().online);
+            self.set_busy(true);
+            work(
+                move || {
+                    let s = look(false, online).0;
+                    (connector::list(&s, None, &Real), s)
+                },
+                move |(a, s)| {
+                    w.set_busy(false);
+                    let _ = reply.send(bus::ok(a));
+                    w.show(s);
+                },
+            );
+            return;
+        }
+        if tool == "history" {
+            work(|| connector::history(&Real), move |a| drop(reply.send(bus::ok(a))));
+            return;
+        }
+        let Some((s, time)) = self.latest() else { return no("Nothing has been looked at yet. Use scan first") };
+        let id = args["id"].as_str().unwrap_or("").to_string();
+        match tool.as_str() {
+            "findings" => work(move || connector::list(&s, time, &Real), move |a| drop(reply.send(bus::ok(a)))),
+            "report" => work(move || report::write(&Real, &s, false), move |t| drop(reply.send(bus::ok(json!(t))))),
+            "explain" => work(
+                move || connector::pick(&s, &id, &Real).map(|f| connector::explain(&f, &Real)),
+                move |a| drop(reply.send(a.map_or_else(bus::err, bus::ok))),
+            ),
+            "repair" => {
+                if self.busy.get() || self.asking.get() {
+                    return no("Doctor is busy, or waiting for the user's answer. Don't ask again until it has answered");
                 }
-            }
-            "report_redacted" => {
-                let (s, reply) = (self.scan.borrow().clone(), r.reply);
+                let n = match connector::which(&args["fix"]) {
+                    Ok(n) => n,
+                    Err(e) => return no(&e),
+                };
+                self.asking.set(true);
+                self.set_busy(true);
+                let w = self.clone();
                 work(
-                    move || report::write(&Real, &s, false),
-                    move |t| {
-                        let _ = reply.send(bus::ok(json!(t)));
+                    move || {
+                        let f = connector::pick(&s, &id, &Real)?;
+                        let f = if demo::on() { f } else { runner::refresh(&f, &s)?.0 };
+                        let there = f.fixes.len();
+                        if n > there {
+                            return Err(format!("Doctor has {there} repairs for this. Use explain to see them"));
+                        }
+                        Ok((s, f))
+                    },
+                    move |r| {
+                        w.set_busy(false);
+                        match r {
+                            Ok((s, f)) => w.put_to_person(s, f, n, reply),
+                            Err(e) => {
+                                w.asking.set(false);
+                                let _ = reply.send(bus::err(e));
+                            }
+                        }
                     },
                 );
-                return;
             }
-            t => bus::err(format!("no such tool: {t}")),
+            t => no(&format!("There is no tool called {t}")),
+        }
+    }
+
+    /// Show the finding with its repair, and ask. Only a click here runs anything (D33).
+    fn put_to_person(self: &Rc<Self>, mut s: Scan, f: Finding, n: usize, reply: Sender<Value>) {
+        if let Some(old) = s.findings.iter_mut().find(|x| x.id == f.id) {
+            *old = f.clone();
+        }
+        *self.scan.borrow_mut() = s;
+        self.scan_button.set_visible(true);
+        self.pages.set_visible_child_name("results");
+        self.fill(Some(&f.id));
+        self.win.present();
+        let card = self.cards.borrow().get(n - 1).cloned();
+        let Some((button, result)) = card else {
+            self.asking.set(false);
+            let _ = reply.send(bus::err("Doctor couldn't show that repair"));
+            return;
         };
-        let _ = r.reply.send(a);
+        let w = self.clone();
+        detail::ask(
+            self,
+            &f,
+            &f.fixes[n - 1],
+            &button,
+            &result,
+            Some(Box::new(move |a| {
+                w.asking.set(false);
+                let _ = reply.send(a);
+            })),
+        );
     }
 }
 

@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "app": "Phosphor Doctor",
+  "id": "io.github.the_cate_tech.PhosphorDoctor",
+  "prefix": "doctor",
+  "about": "Finds what's wrong with this PC, explains it, and repairs it after the user agrees",
+  "schema": ["/usr/bin/phosphor-doctor", "--tool-schema"],
+  "call": ["/usr/bin/phosphor-doctor", "call"],
+  "asks_user": ["repair"],
+  "switch_on": "phosphor-doctor link on"
+}

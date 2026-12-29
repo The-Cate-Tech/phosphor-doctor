@@ -328,6 +328,10 @@ impl Job {
                     Err(e) => Err(format!("matchpathcon {e}")),
                 }
             }
+            // Otherwise "take it back" would switch off something that was on before.
+            Job::SyncClock if state(&["timedatectl", "show", "-p", "NTP", "--value"]) == "yes" => {
+                Err("the clock is already set from the internet".into())
+            }
             Job::EnforceSelinux if state(&["getenforce"]) != "Permissive" => Err("SELinux isn't in watch-only mode".into()),
             Job::DisableRepo { repo } => {
                 if crate::checks::packages::repos(h).iter().any(|r| r.id == *repo && r.enabled) {
@@ -504,6 +508,13 @@ mod tests {
         let j = Job::RestartService { unit: "sshd.service".into() };
         assert!(j.ready(&Fake::new().cmd("systemctl is-failed -- sshd.service", 1, "active\n")).is_err());
         assert!(j.ready(&Fake::new().cmd("systemctl is-failed -- sshd.service", 0, "failed\n")).is_ok());
+    }
+
+    #[test]
+    fn a_clock_that_is_kept_right_is_left_alone() {
+        let q = "timedatectl show -p NTP --value";
+        assert!(Job::SyncClock.ready(&Fake::new().cmd(q, 0, "yes\n")).is_err());
+        assert!(Job::SyncClock.ready(&Fake::new().cmd(q, 0, "no\n")).is_ok());
     }
 
     #[test]

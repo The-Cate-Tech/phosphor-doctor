@@ -32,8 +32,13 @@ pub fn with_window(f: impl FnOnce(&Rc<window::Window>) + Send + 'static) {
 /// Slow work off the window's thread, the result back on it.
 pub fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) + 'static) {
     glib::spawn_future_local(async move {
-        if let Ok(v) = gio::spawn_blocking(job).await {
-            done(v);
+        match gio::spawn_blocking(job).await {
+            Ok(v) => done(v),
+            // A mistake of Doctor's own must not leave the window stuck on "working".
+            Err(_) => with_window(|w| {
+                w.unstick();
+                w.say("Something went wrong inside Doctor. Please report it, and scan again.");
+            }),
         }
     });
 }
@@ -55,6 +60,7 @@ fn main() -> glib::ExitCode {
             WINDOW.with(|x| *x.borrow_mut() = Some(w.clone()));
             w
         });
+        w.relink();
         w.win.present();
     });
     // Closing the bus removes its socket.

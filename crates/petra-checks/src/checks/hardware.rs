@@ -12,7 +12,7 @@ const FIRMWARE: [(&[&str], &str, &str); 5] = [
     (&["rtw8", "failed to", "firmware"], "wifi", "The Wi-Fi card"),
     (&["mt79", "ailed to", "firmware"], "wifi", "The Wi-Fi or Bluetooth card"),
     (&["ath1", "failed to fetch", "firmware"], "wifi", "The Wi-Fi card"),
-    (&["sof", "firmware", "missing"], "sound", "The sound card"),
+    (&["sof-audio", "firmware", "missing"], "sound", "The sound card"),
 ];
 
 pub fn run(ctx: &Ctx) -> Answer {
@@ -37,7 +37,16 @@ pub fn run(ctx: &Ctx) -> Answer {
         (m.contains("[Hardware Error]") && (m.contains("Machine check") || m.contains("Uncorrected") || m.contains("Fatal")))
             || m.contains("mce: Uncorrected")
     });
-    if !faults.is_empty() {
+    // The same headline is logged for faults the hardware mended by itself.
+    let mended = pick(&|m| m.contains("[Hardware Error]") && m.contains("Corrected error"));
+    let real = faults.iter().any(|m| m.contains("Uncorrected") || m.contains("Fatal") || m.contains("mce: Uncorrected"));
+    if !mended.is_empty() && !real {
+        out.push(
+            Finding::new("hardware-corrected", Level::Note, "The hardware corrected an error by itself", "A small error in the processor or memory was noticed and put right, and nothing was lost. One now and then is harmless. If they keep coming, look at overclocking, memory settings that are too fast (XMP or EXPO), and heat.")
+                .saw(format!("{} corrected since the last start", mended.len()))
+                .saw_all(last(&mended)),
+        );
+    } else if !faults.is_empty() {
         out.push(
             Finding::new("hardware-fault", Level::Serious, "The processor reported a hardware fault", "This comes from the hardware itself, not from Linux. Usual causes are overclocking, memory settings that are too fast (XMP or EXPO), heat, or a failing part. Set the PC's own settings (BIOS) back to standard first.")
                 .saw_all(last(&faults)),
@@ -89,6 +98,11 @@ mod tests {
         assert_eq!(f(&["iwlwifi 0000:03:00.0: no suitable firmware found!"]), ["firmware-wifi"]);
         assert_eq!(f(&["NVRM: Xid (PCI:0000:0a:00): 79, pid=1, GPU has fallen off the bus."]), ["nvidia-faults"]);
         assert_eq!(f(&["BUG: unable to handle page fault for address: 0"]), ["kernel-fault"]);
-        assert_eq!(f(&["mce: [Hardware Error]: CPU 3: Machine check events logged", "[Hardware Error]: Uncorrected error"]), ["hardware-fault"]);
+        let logged = "mce: [Hardware Error]: Machine check events logged";
+        assert_eq!(f(&[logged, "[Hardware Error]: Uncorrected, software restartable error."]), ["hardware-fault"]);
+        assert_eq!(f(&[logged, "[Hardware Error]: Corrected error, no action required."]), ["hardware-corrected"]);
+        assert_eq!(f(&["[Hardware Error]: Corrected error, no action required.", "[Hardware Error]: Uncorrected error"]), ["hardware-fault"]);
+        assert!(f(&["Microsoft device: firmware image missing, using default"]).is_empty());
+        assert_eq!(f(&["sof-audio-pci-intel-tgl 0000:00:1f.3: error: sof firmware file is missing"]), ["firmware-sound"]);
     }
 }

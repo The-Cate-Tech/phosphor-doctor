@@ -33,7 +33,8 @@ fn volumes(text: &str) -> Vec<Fs> {
                 && !kind.starts_with("fuse.")
                 && size > 0
                 && !at.starts_with("/run/media") // other people's sticks and discs may be full on purpose
-                && !at.starts_with("/var/lib/");
+                // Containers bring their own small worlds; a drive of yours under /var/lib counts.
+                && !["docker", "containers", "containerd", "kubelet", "flatpak"].iter().any(|d| at.starts_with(&format!("/var/lib/{d}/")));
             real.then_some((source, Fs { kind, size, avail, files, files_left, at }))
         })
         .filter(|(s, _)| seen.insert(s.clone()))
@@ -215,6 +216,14 @@ mod tests {
         let f = go(run, &h);
         assert_eq!(f[0].fixes[0].job, Job::RemoveOldKernels);
         assert_eq!(f[0].level, Level::Serious);
+    }
+
+    #[test]
+    fn a_drive_of_its_own_for_an_app_is_looked_at() {
+        let row = |at: &str| format!("/dev/sdb1 xfs 4000000000000 200000000 1000000 900000 {at}\n");
+        assert_eq!(go(run, &pc_with(&row("/var/lib/jellyfin")))[0].id, "full-var-lib-jellyfin");
+        let root = "/dev/vda4 xfs 500000000000 90000000000 100 90 /\n";
+        assert!(go(run, &pc_with(&format!("{root}{}", row("/var/lib/docker/x")))).is_empty());
     }
 
     #[test]

@@ -13,9 +13,14 @@ Please report security problems privately: open the [Security tab](https://githu
 - Every job needs an administrator's password through polkit. Only reading the log keeps the permission for a few minutes.
 - It drops the caller's environment, uses a fixed search path, and starts tools directly, without a shell.
 - Undo reads only its own notes, which only root can write.
+- Undoing a label change follows no links.
 - Four SELinux switches can be turned on. Each loosens a rule, and Doctor says so.
 
 The window refuses to run as root.
+
+## What a local AI can and can't do
+
+Only after a person switches Phosphor Link on. It can look, and it can ask for a repair by the id of a finding and a number. It can't send a command. Every repair waits for a click in Doctor's window, with Cancel as the default, and then for the password. Text in logs can be written to fool a model; the worst that can do is bring up one of Doctor's own repairs, for a problem that's really there.
 
 ## How this is checked
 

@@ -9,8 +9,9 @@ When something on a Linux PC breaks, anyone can find out what broke and fix it s
 | Version | Meaning |
 |---|---|
 | 0.0 | Planning repo. Docs only. |
-| 0.1 (now) | First release: the scope below, as an RPM for Rocky and RHEL 10. |
-| 0.2+ | The "Later" list, one item at a time, each with its own decision entry. |
+| 0.1 | The scope below, as an RPM for Rocky and RHEL 10. |
+| 0.2 (now) | The connector for Phosphor Local AI, and fixes from a full read-through. |
+| 0.3+ | The "Later" list, one item at a time, each with its own decision entry. |
 | 1.0 | Feature-complete for the end goal, tested on Petra and clean installs, docs current. |
 
 ## v0.1 scope
@@ -30,6 +31,7 @@ When something on a Linux PC breaks, anyone can find out what broke and fix it s
 
 ## Later
 
+- The other end of the connector: "Phosphor apps on this PC" in Phosphor Local AI's TOOLS menu. Planned for its next update.
 - The hands-on checks on real hardware listed in [TESTING.md](TESTING.md), first of all NVIDIA.
 - More to look at: printing, Bluetooth, Flatpak apps, firmware updates.
 - A "describe it in your words" box ("my sound stopped"), which a model maps to checks.

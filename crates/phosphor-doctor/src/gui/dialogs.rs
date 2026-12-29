@@ -95,6 +95,7 @@ pub fn history(w: &Rc<Window>) {
                 ("found", ..) => "Found".to_string(),
                 ("gone", ..) => "Gone".to_string(),
                 (_, Some(r), Some(true)) => format!("Repaired: {r}"),
+                (_, Some(r), None) => format!("Tried, result not seen yet: {r}"),
                 (_, Some(r), _) => format!("Tried, didn't solve it: {r}"),
                 _ => String::new(),
             };
@@ -133,6 +134,7 @@ pub fn undo(w: &Rc<Window>, id: &str) {
             return;
         }
         w1.set_busy(true);
+        w1.changing.set(true);
         let (w2, id) = (w1.clone(), id.clone());
         work(
             move || runner::undo(&id, false),
@@ -248,7 +250,7 @@ pub fn settings(w: &Rc<Window>) {
     l.append(&net);
     let link = adw::SwitchRow::builder()
         .title("Phosphor Link")
-        .subtitle("Lets Phosphor and AI models running on this PC read what Doctor found, and suggest one of Doctor's repairs. They can't run one: you decide, every time.")
+        .subtitle("Lets Phosphor Local AI scan, read what Doctor found without your names and addresses, and ask for one of Doctor's repairs. Nothing runs until you agree here, every time.")
         .active(w.settings.borrow().bus)
         .build();
     let w1 = w.clone();

@@ -119,7 +119,8 @@ fn one(c: &Check, ctx: &Ctx) -> (Checked, Vec<Finding>) {
         Ok(Err(Skip::Absent(w))) => (Outcome::Absent(w), vec![]),
         Err(_) => (Outcome::Unknown("This check stopped with a mistake of Doctor's own. Please report it.".into()), vec![]),
     };
-    let found = found.into_iter().map(|f| Finding { check: c.id.into(), ..f }).collect();
+    let mut found: Vec<Finding> = found.into_iter().map(|f| Finding { check: c.id.into(), ..f }).collect();
+    name_apart(&mut found);
     (Checked { id: c.id.into(), title: c.title.into(), outcome }, found)
 }
 
@@ -147,17 +148,26 @@ pub fn scan(h: &dyn Host, o: &Options, done: &(dyn Fn(&Checked) + Sync)) -> Scan
     }
     hold_restart(&mut scan.findings);
     scan.findings.sort_by_key(|f| f.level);
-    // Two findings must never answer to the same name.
+    scan
+}
+
+/// Two findings must never answer to the same name. Done per check, so that looking
+/// again at one check gives the same names as a full scan.
+fn name_apart(found: &mut [Finding]) {
     let mut seen: std::collections::HashMap<String, usize> = Default::default();
-    for f in &mut scan.findings {
+    for f in found {
         let n = seen.entry(f.id.clone()).or_insert(0);
         *n += 1;
         if *n > 1 {
             f.id = format!("{}-{n}", f.id);
         }
     }
-    scan
 }
+
+const REBOOT: &str = "systemctl reboot";
+
+/// The checks whose findings can make the next start go wrong.
+const RISKS: [&str; 3] = ["start", "drives", "graphics"];
 
 /// Never offer a restart next to a finding that says the next start may go wrong.
 fn hold_restart(all: &mut [Finding]) {
@@ -169,15 +179,24 @@ fn hold_restart(all: &mut [Finding]) {
         })
         .map(|f| f.title.clone());
     let Some(risk) = risk else { return };
-    for f in all.iter_mut().filter(|f| f.by_hand.iter().any(|h| h.command == "systemctl reboot")) {
-        f.by_hand.retain(|h| h.command != "systemctl reboot");
+    for f in all.iter_mut().filter(|f| f.by_hand.iter().any(|h| h.command == REBOOT)) {
+        f.by_hand.retain(|h| h.command != REBOOT);
         f.what = format!("{} Don't restart yet: first take care of \u{201c}{risk}\u{201d}.", f.what.trim_end_matches(" Restarting puts it right."));
     }
 }
 
 pub fn scan_one(h: &dyn Host, o: &Options, id: &str) -> Option<(Checked, Vec<Finding>)> {
     let ctx = Ctx::new(h, o);
-    CHECKS.iter().find(|c| c.id == id).map(|c| one(c, &ctx))
+    let (seen, mut found) = one(CHECKS.iter().find(|c| c.id == id)?, &ctx);
+    // A restart is only safe advice after looking at what could spoil the next start (D29).
+    if found.iter().any(|f| f.by_hand.iter().any(|h| h.command == REBOOT)) {
+        for c in CHECKS.iter().filter(|c| c.id != id && RISKS.contains(&c.id)) {
+            found.extend(one(c, &ctx).1);
+        }
+        hold_restart(&mut found);
+        found.retain(|f| f.check == id);
+    }
+    Some((seen, found))
 }
 
 #[cfg(test)]
@@ -224,6 +243,31 @@ pub mod testing {
         let mut both = [restart, Finding::new("nvidia-next-kernel", Level::Serious, "Black", "b")];
         hold_restart(&mut both);
         assert!(both[0].by_hand.is_empty() && both[0].what.contains("Don't restart yet"));
+    }
+
+    #[test]
+    fn looking_at_one_part_says_the_same_as_a_full_scan() {
+        let k = ["6.12.0-1.el10.x86_64", "6.12.0-2.el10.x86_64"];
+        // A newer kernel waits, and a drive that fstab needs twice over isn't there.
+        let h = pc()
+            .cmd(KLOG, 0, &calm())
+            .file("/proc/sys/kernel/osrelease", k[0])
+            .file(&format!("/lib/modules/{}/vmlinuz", k[0]), "")
+            .file(&format!("/lib/modules/{}/vmlinuz", k[1]), "")
+            .file("/dev/disk/by-uuid/AAAA", "")
+            .file("/etc/fstab", "UUID=B none swap sw 0 0\nUUID=C none swap sw 0 0\n");
+        let o = Options::default();
+        let all = scan(&h, &o, &|_| {});
+        for id in ["start", "drives"] {
+            let mut full: Vec<_> = all.findings.iter().filter(|f| f.check == id).cloned().collect();
+            let mut one = scan_one(&h, &o, id).unwrap().1;
+            full.sort_by(|a, b| a.id.cmp(&b.id));
+            one.sort_by(|a, b| a.id.cmp(&b.id));
+            assert!(!one.is_empty());
+            assert_eq!(one, full);
+        }
+        let start = scan_one(&h, &o, "start").unwrap().1;
+        assert!(start[0].by_hand.is_empty() && start[0].what.contains("Don't restart yet"));
     }
 
     #[test]

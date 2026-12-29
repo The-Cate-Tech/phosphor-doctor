@@ -91,7 +91,7 @@ impl History {
         let _ = write(&self.dir.join("last.json"), &serde_json::to_string(&Last { time, scan: scan.clone() }).unwrap_or_default());
     }
 
-    pub fn tried(&mut self, check: &str, id: &str, title: &str, repair: &str, worked: bool) {
+    pub fn tried(&mut self, check: &str, id: &str, title: &str, repair: &str, worked: Option<bool>) {
         self.events.push(Event {
             time: now(),
             kind: "repair".into(),
@@ -99,7 +99,7 @@ impl History {
             id: id.into(),
             title: title.into(),
             repair: Some(repair.into()),
-            worked: Some(worked),
+            worked,
         });
         self.save();
     }
@@ -134,7 +134,11 @@ impl History {
         };
         if let Some(r) = mine.iter().rev().find(|e| e.kind == "repair") {
             let what = r.repair.as_deref().unwrap_or("a repair");
-            let how = if r.worked == Some(true) { "It helped then." } else { "It didn't solve it." };
+            let how = match r.worked {
+                Some(true) => "It helped then.",
+                Some(false) => "It didn't solve it.",
+                None => "Whether it helped couldn't be seen right away.",
+            };
             s = format!("{s} You tried \u{201c}{what}\u{201d} on {}. {how}", when(r.time)).trim().to_string();
         }
         Some(s).filter(|s| !s.is_empty())
@@ -198,7 +202,7 @@ mod tests {
         assert_eq!(h.recall("service-x"), None);
         h.note(&scan(false, Outcome::Unknown("no".into())));
         assert_eq!(h.events.len(), 1, "not looking isn't the same as gone");
-        h.tried("services", "service-x", "X", "Start it again", true);
+        h.tried("services", "service-x", "X", "Start it again", Some(true));
         h.note(&scan(false, Outcome::Fine("ok".into())));
         h.note(&scan(true, Outcome::Found(1)));
         let h = History::at(dir.clone());

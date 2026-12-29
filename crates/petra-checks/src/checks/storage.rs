@@ -47,6 +47,8 @@ fn raid(ctx: &Ctx) -> Vec<Finding> {
                 if dead { format!("The drive group {name} isn't running") } else if healing { format!("The drive group {name} is rebuilding") } else { format!("The drive group {name} has lost a drive") },
                 if healing {
                     "A replaced drive is being filled again. Until that's done, another failure could lose data. Leave the PC on."
+                } else if dead {
+                    "None of what's on it can be reached now. Usually more than one of its drives is missing, or it couldn't be put together at startup. Check that all its drives are connected. Don't create the group again and don't format anything: that can wipe files that are still there."
                 } else {
                     "Your files are still there on the other drives, but the safety net is gone: if one more drive fails, they may be lost. Make sure you have a backup now, then find out which drive failed."
                 },
@@ -234,6 +236,8 @@ mod tests {
         assert_eq!((f[0].id.as_str(), f[0].level), ("raid-md0", Level::Serious));
         let f = md("md0 : active raid5 sda1[0] sdb1[1] sdc1[3]\n      9 blocks level 5, 512k chunk [3/2] [UU_]\n      [=>....]  recovery =  8.5% (1/2) finish=1min\n");
         assert_eq!(f[0].level, Level::Problem);
+        let f = md("md0 : inactive sda1[0](S)\n      976630464 blocks super 1.2\n");
+        assert!(f[0].level == Level::Serious && !f[0].what.contains("still there on the other drives"));
     }
 
     #[test]

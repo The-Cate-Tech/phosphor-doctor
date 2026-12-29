@@ -81,7 +81,15 @@ fn undo(journal: &Journal, id: &str, uid: u32) -> Result<serde_json::Value, Stri
     let steps = r.undo().ok_or(format!("{id} can't be undone"))?;
     let (mut out, mut worked) = (String::new(), true);
     for s in &steps {
-        // Every label must still have a file of that name to go on.
+        // The folder may have been swapped for a link since then: never follow one as root.
+        if matches!(r.job, Job::FixLabel { .. }) {
+            let place = s.last().map(String::as_str).unwrap_or("");
+            if !still_there(place) {
+                worked = false;
+                out.push_str(&format!("{place}: moved or gone, so its label was left alone\n"));
+                continue;
+            }
+        }
         let argv: Vec<&str> = s.iter().map(String::as_str).collect();
         match run_for(&argv, Duration::from_secs(600)) {
             Ok(o) => {
@@ -97,6 +105,12 @@ fn undo(journal: &Journal, id: &str, uid: u32) -> Result<serde_json::Value, Stri
     let command = if steps.len() == 1 { quoted(&steps[0]) } else { format!("{} ({} times)", steps[0][0], steps.len()) };
     let new = journal.write(uid, r.job.clone(), command, worked, vec![], Some(id.into()))?;
     Ok(serde_json::json!({ "id": new, "worked": worked, "output": out }))
+}
+
+/// Is this still the same place, reached without a link?
+fn still_there(path: &str) -> bool {
+    let p = std::path::Path::new(path);
+    p.symlink_metadata().is_ok() && p.parent().is_some_and(|up| up.canonicalize().is_ok_and(|real| real == up))
 }
 
 /// Root's own notes. Everyone may read them, only root writes them, and undo trusts nothing else.
@@ -138,6 +152,17 @@ impl Journal {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn undo_follows_no_links() {
+        let d = std::env::temp_dir().canonicalize().unwrap().join(format!("doctor-undo-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("real")).unwrap();
+        std::fs::write(d.join("real/f"), "").unwrap();
+        std::os::unix::fs::symlink(d.join("real"), d.join("link")).unwrap();
+        let at = |p: &str| super::still_there(d.join(p).to_str().unwrap());
+        assert!(at("real/f") && !at("link/f") && !at("real/gone"));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
     #[test]
     fn every_job_has_its_own_permission() {
         let p = include_str!("../../../data/io.github.the_cate_tech.PhosphorDoctor.policy");

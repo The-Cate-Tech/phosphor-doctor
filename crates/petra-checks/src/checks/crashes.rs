@@ -27,6 +27,12 @@ pub fn run(ctx: &Ctx) -> Answer {
     }
 
     match h.run(&["coredumpctl", "list", "--json=short", "--no-pager", "--since=-7d"]) {
+        // It ends with 1 when there are none, and says so. Any other complaint means it couldn't look.
+        Ok(o) if !o.ok() && !o.err.trim().is_empty() && !o.err.contains("No coredumps found") => {
+            if out.is_empty() {
+                return Err(Skip::Unknown(format!("The list of crashes can't be read: {}", o.err.lines().next().unwrap_or("").trim())));
+            }
+        }
         Ok(o) => out.extend(dumps(&o.out)),
         Err(e) if out.is_empty() => return Err(Skip::Unknown(format!("coredumpctl {e}"))),
         Err(_) => {}
@@ -108,6 +114,18 @@ mod tests {
         assert_eq!((d(1)[0].level, d(1)[0].title.as_str()), (Level::Note, "foo crashed once"));
         assert_eq!((d(3)[0].level, d(3)[0].title.as_str()), (Level::Problem, "foo keeps crashing"));
         assert!(dumps("").is_empty());
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_read_is_not_empty() {
+        let q = "coredumpctl list --json=short --no-pager --since=-7d";
+        let h = pc().cmd(KLOG, 0, &calm());
+        assert!(run(&Ctx::new(&h, &Default::default())).is_err());
+        assert!(matches!(
+            run(&Ctx::new(&pc().cmd(KLOG, 0, &calm()).cmd_err(q, 1, "Failed to open journal\n"), &Default::default())),
+            Err(Skip::Unknown(_))
+        ));
+        assert!(go(run, &pc().cmd(KLOG, 0, &calm()).cmd_err(q, 1, "No coredumps found.\n")).is_empty());
     }
 
     #[test]

@@ -51,7 +51,7 @@ pub fn run(ctx: &Ctx) -> Answer {
     // Repairing a folder repairs what's in it.
     let top: Vec<String> = bad.iter().filter(|p| !bad.iter().any(|q| p.starts_with(&format!("{q}/")))).cloned().collect();
     let mut cmd: Vec<String> = ["sudo", "chown", "-R", "--no-dereference"].map(String::from).to_vec();
-    cmd.push(h.text(&["id", "-un"]).map_or("$USER".into(), |u| format!("{}:", u.trim())));
+    cmd.push(h.text(&["id", "-un"]).map_or(format!("{}:", h.uid()), |u| format!("{}:", u.trim())));
     cmd.extend(top);
     Ok(vec![Finding::new(
         "home-owned-by-root",

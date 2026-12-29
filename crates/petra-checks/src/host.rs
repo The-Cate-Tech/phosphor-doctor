@@ -103,7 +103,8 @@ pub fn run_for(argv: &[&str], limit: Duration) -> Result<Out, Fail> {
             Ok(Some(s)) => break s,
             Ok(None) if Instant::now() >= end => {
                 kill(child.id());
-                // A process stuck on a dead disk can't even be killed: don't wait for it.
+                // A process stuck on a dead disk can't even be killed: don't wait for it here.
+                std::thread::spawn(move || child.wait());
                 return Err(Fail::Slow);
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(nap)),

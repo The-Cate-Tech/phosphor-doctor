@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "petra-checks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "regex",
@@ -492,7 +492,7 @@ dependencies = [
 
 [[package]]
 name = "phosphor-doctor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gtk4",
  "libadwaita",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "phosphor-doctor-helper"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "petra-checks",

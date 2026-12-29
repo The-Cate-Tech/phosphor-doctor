@@ -6,10 +6,12 @@ use crate::window::{dot, level, text, Window};
 use crate::work;
 use adw::prelude::*;
 use gtk::glib;
-use petra_checks::{Finding, Fix, Options, Outcome, Scan};
+use petra_checks::{Finding, Fix, Options, Outcome, Real, Scan};
 use phosphor_doctor::history::{changes, History};
 use phosphor_doctor::text::tame;
-use phosphor_doctor::{demo, runner};
+use phosphor_doctor::{bus, connector, demo, runner};
+use serde_json::{json, Value};
+use std::cell::Cell;
 use std::rc::Rc;
 
 fn column() -> (adw::Clamp, gtk::Box) {
@@ -51,7 +53,11 @@ fn buttons(all: &[&gtk::Button]) -> gtk::FlowBox {
     f
 }
 
+/// Hears how it ended: declined, or run and with what result.
+pub type Then = Box<dyn FnOnce(Value)>;
+
 pub fn finding(w: &Rc<Window>, f: &Finding) -> gtk::Widget {
+    w.cards.borrow_mut().clear();
     let (page, b) = column();
     let (class, word) = level(f.level);
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 9);
@@ -142,7 +148,8 @@ fn repair(w: &Rc<Window>, f: &Finding, x: &Fix) -> gtk::Widget {
     let result = gtk::Box::new(gtk::Orientation::Vertical, 10);
     result.set_visible(false);
     let (w1, f1, x1, r1) = (w.clone(), f.clone(), x.clone(), result.clone());
-    let go = button("Make this repair\u{2026}", "suggested-action", move |b| ask(&w1, &f1, &x1, b, &r1));
+    let go = button("Make this repair\u{2026}", "suggested-action", move |b| ask(&w1, &f1, &x1, b, &r1, None));
+    w.cards.borrow_mut().push((go.clone(), result.clone()));
     let (w2, line) = (w.clone(), x.job.line());
     let copy = button("Copy command", "", move |_| w2.copy(&line));
     let (w3, id) = (w.clone(), f.id.clone());
@@ -153,19 +160,26 @@ fn repair(w: &Rc<Window>, f: &Finding, x: &Fix) -> gtk::Widget {
     card.upcast()
 }
 
-fn ask(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box) {
+pub fn ask(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box, then: Option<Then>) {
     if w.busy.get() {
         w.say("Something is still running. Wait for it to finish.");
+        if let Some(t) = then {
+            t(bus::err("Doctor is busy. Try again in a moment"));
+        }
         return;
     }
-    let d = adw::AlertDialog::new(
-        Some(&format!("{}?", x.title)),
-        Some(if x.job.needs_root() {
-            "Your PC asks for an administrator's password, then runs exactly this:"
-        } else {
-            "This runs as you, without a password:"
-        }),
-    );
+    let how = if x.job.needs_root() {
+        "Your PC asks for an administrator's password, then runs exactly this:"
+    } else {
+        "This runs as you, without a password:"
+    };
+    // Whoever asked, the person must know that it wasn't them.
+    let about = if then.is_some() {
+        format!("Your local AI asks for this repair, for \u{201c}{}\u{201d}. The command is Doctor's own, not the AI's. If you didn't expect this, choose Cancel.\n\n{how}", tame(&f.title))
+    } else {
+        how.to_string()
+    };
+    let d = adw::AlertDialog::new(Some(&format!("{}?", tame(&x.title))), Some(&about));
     let c = block(&tame(&x.job.line()), "command");
     // Selectable text would show up selected here, as if something were wrong with it.
     c.set_selectable(false);
@@ -176,16 +190,21 @@ fn ask(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box)
     d.set_default_response(Some("cancel"));
     d.set_close_response("cancel");
     let (w1, f, x, b, result) = (w.clone(), f.clone(), x.clone(), b.clone(), result.clone());
+    let then = Cell::new(then);
     d.connect_response(None, move |_, r| {
+        let then = then.take();
         if r == "go" && !w1.busy.get() {
-            run(&w1, &f, &x, &b, &result);
+            run(&w1, &f, &x, &b, &result, then);
+        } else if let Some(t) = then {
+            t(bus::ok(json!({ "ran": false, "say": "The user said no. Nothing was changed. Don't ask again." })));
         }
     });
     d.present(Some(&w.win));
 }
 
-fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box) {
+fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box, then: Option<Then>) {
     w.set_busy(true);
+    w.changing.set(true);
     b.set_sensitive(false);
     while let Some(c) = result.first_child() {
         result.remove(&c);
@@ -207,8 +226,9 @@ fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box)
             }
             let d = runner::run(&x1.job, false)?;
             let after = if d.worked { runner::look_again(&f1, &x1.job, &o) } else { Ok(Some(f1.clone())) };
-            History::open().tried(&f1.check, &f1.id, &f1.title, &x1.title, d.worked && !matches!(after, Ok(Some(_))));
-            Ok((d, after))
+            History::open().tried(&f1.check, &f1.id, &f1.title, &x1.title, runner::helped(d.worked, &after));
+            let told = connector::outcome(&d, &after, &Real);
+            Ok((d, after, told))
         },
         move |r| {
             w.set_busy(false);
@@ -217,8 +237,16 @@ fn run(w: &Rc<Window>, f: &Finding, x: &Fix, b: &gtk::Button, result: &gtk::Box)
             let mut undo = None;
             let mut out = String::new();
             let (head, class) = match r {
-                Err(e) => (e, "poor"),
-                Ok((d, after)) => {
+                Err(e) => {
+                    if let Some(t) = then {
+                        t(bus::ok(json!({ "ran": false, "say": e })));
+                    }
+                    (e, "poor")
+                }
+                Ok((d, after, told)) => {
+                    if let Some(t) = then {
+                        t(bus::ok(told));
+                    }
                     out = d.output.trim().lines().rev().take(60).collect::<Vec<_>>().into_iter().rev().map(tame).collect::<Vec<_>>().join("\n");
                     undo = changes().into_iter().find(|c| c.0.id == d.id && c.1).map(|c| c.0.id);
                     match after {

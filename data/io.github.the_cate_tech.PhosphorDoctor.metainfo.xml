@@ -20,6 +20,7 @@
       <li>Says so when it couldn't check something, instead of calling it fine</li>
       <li>Recognizes a problem that comes back</li>
       <li>Makes a report for asking for help, with your names and addresses taken out</li>
+      <li>Works with Phosphor Local AI if you allow it, and still asks you before every repair</li>
       <li>Works in the terminal too, without a desktop and over SSH: phosphor-doctor scan</li>
     </ul>
     <p>
@@ -58,6 +59,12 @@
     <color type="primary" scheme_preference="dark">#17613c</color>
   </branding>
   <releases>
+    <release version="0.2.0" date="2026-12-29">
+      <description>
+        <p>Phosphor Local AI can now work with Doctor: it can scan, explain what was found, and ask for a repair. Nothing runs until you agree in Doctor's window. Switch it on in Settings.</p>
+        <p>Doctor is also more careful: it no longer says a problem is gone when it couldn't look again, and it tells corrected hardware errors from real faults.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-28">
       <description>
         <p>First release: 13 checks, 16 repairs that each run one command you can read first, undo, history, a report without your names in it, and the same in the terminal.</p>

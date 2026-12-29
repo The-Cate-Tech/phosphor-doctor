@@ -57,6 +57,16 @@ phosphor-doctor fix 1
 
 `phosphor-doctor --help` lists the rest: `scan --deep`, `history`, `undo`, `report`.
 
+## With Phosphor Local AI
+
+Doctor can be used by a local AI: it scans, explains what was found in its own words, and asks for a repair. You still see the exact command in Doctor's window and decide. It's off until you allow it, in Settings or here:
+
+```bash
+phosphor-doctor link on
+```
+
+Local AI's menu for this comes with its next update. Other programs can use it now: [docs/CONNECTOR.md](docs/CONNECTOR.md).
+
 ## Asking for help
 
 *Report for asking for help* in the menu, or `phosphor-doctor report`, writes down what's wrong without the names, addresses and serial numbers Doctor knows of. Read it once before you share it. There's a version for AI assistants too.
