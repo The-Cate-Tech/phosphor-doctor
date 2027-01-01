@@ -76,7 +76,7 @@ No chains in 0.1. One command can be read, understood and taken back; five can't
 
 ### D19. The helper checks that a repair is called for (2026-12-28)
 
-It only restarts a service that has really failed, only relabels a file whose label is really wrong, only removes kernels when there are more than two. Knowing the password isn't enough to use Doctor's helper for something else.
+It only restarts a service that has really failed, only relabels a file whose label is really wrong, only removes the kernels that are old by its own count (D37). Knowing the password isn't enough to use Doctor's helper for something else.
 
 ### D20. "Couldn't check" is never "fine" (2026-12-28)
 
@@ -145,3 +145,7 @@ Replaces the part of D26 where a repair was only shown. The AI now also hears ho
 ### D36. Check for updates asks PackageKit first (2026-12-30)
 
 The suite's rule since 2026-12-30; the evidence and the options that were turned down are in SOFTWARE-MANAGERS.md in The-Cate-Tech/phosphor-packages. Found with Phosphor Mic on Rocky 10.3: `dnf check-update` run by an ordinary account skips a signed repository (the key isn't in that account's dnf cache and `--assumeno` declines it) and still exits with 0, so the button said "the newest" with an update waiting. PackageKit, the service behind GNOME Software and KDE Discover, holds the key and answers correctly for any account, whichever repository the package came from. So: `pkcon -p get-updates` first; dnf only where that can't be asked, and a repository dnf skipped is reported as "couldn't check". Never `-y`, never a key accepted, nothing installed, no forced refresh (it can ask for a password). The answer is as fresh as PackageKit's cache. To install, the button opens Discover on KDE and GNOME Software elsewhere. Known gap: Fedora Workstation 44 and later, where GNOME Software no longer uses PackageKit; nothing was tested on Fedora.
+
+### D37. Old kernels are removed by name (2026-12-31)
+
+`dnf remove --oldinstallonly --setopt=installonly_limit=2` looks like it keeps two. It doesn't: dnf 4.20 ignores the limit there and keeps only the newest and the running kernel. Found while building Phosphor Disk (its D27); Doctor 0.1.0 and 0.2.0 had it. Now Doctor lists the packages itself: those that exist once per kernel, of every kernel except the newest two and the running one. The list is part of the repair, so what you read is still what runs (D18). The helper works the list out again and refuses one that differs, so it can't be used to remove another package or another kernel. `--noautoremove` keeps dnf from taking anything that merely looks unused. dnf also removes whatever needs the packages it's given, so the helper first asks `rpm -e --test`; if anything else needs them, it names it and stops. Two is Doctor's own number, not the PC's `installonly_limit`: this repair is for a full `/boot`, where the usual three no longer fit. Notes written by older versions have no list and can still be read.

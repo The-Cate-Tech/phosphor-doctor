@@ -85,16 +85,17 @@ pub fn run(ctx: &Ctx) -> Answer {
                 )
                 .saw(left)
                 .saw(format!("installed kernels: {}", kernels.join(", ")));
-                if v.at == "/boot" && kernels.len() > 2 {
+                let old = kernel::old(h);
+                let packages = if v.at == "/boot" { kernel::old_packages(h).unwrap_or_default() } else { vec![] };
+                if !packages.is_empty() {
                     f = f.fix(
-                        "Remove the oldest kernels",
-                        format!(
-                            "Uninstalls {} old kernel{} and keeps two: the newest, and the one running now if that's older.",
-                            kernels.len() - 2,
-                            if kernels.len() == 3 { "" } else { "s" }
-                        ),
-                        Job::RemoveOldKernels,
+                        if old.len() == 1 { "Remove the oldest kernel" } else { "Remove the oldest kernels" },
+                        format!("Uninstalls {}. The newest two stay, and so does the one running now.", old.join(", ")),
+                        Job::RemoveOldKernels { packages },
                     );
+                }
+                if v.at == "/boot" && old.is_empty() && kernels.len() > kernel::KEEP {
+                    f = f.saw("the PC is running its oldest kernel, so none can go yet; after a restart into a newer one, Doctor can remove it");
                 }
                 out.push(f.hand("See what takes up the room:", format!("sudo du -ah {} | sort -h | tail -n 15", v.at)));
             }
@@ -213,8 +214,14 @@ mod tests {
         for k in ["6.12.0-1.el10.x86_64", "6.12.0-2.el10.x86_64", "6.12.0-10.el10.x86_64"] {
             h = h.file(&format!("/lib/modules/{k}/vmlinuz"), "");
         }
+        let list = "kernel-core 6.12.0-1.el10.x86_64\nkernel-core 6.12.0-2.el10.x86_64\nkernel-core 6.12.0-10.el10.x86_64\n";
+        h = h.file("/proc/sys/kernel/osrelease", "6.12.0-10.el10.x86_64\n").cmd(
+            "rpm -qa --qf %{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\\n kernel*",
+            0,
+            list,
+        );
         let f = go(run, &h);
-        assert_eq!(f[0].fixes[0].job, Job::RemoveOldKernels);
+        assert_eq!(f[0].fixes[0].job, Job::RemoveOldKernels { packages: vec!["kernel-core-6.12.0-1.el10.x86_64".into()] });
         assert_eq!(f[0].level, Level::Serious);
     }
 

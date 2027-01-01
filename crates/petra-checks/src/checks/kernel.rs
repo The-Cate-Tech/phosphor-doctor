@@ -19,6 +19,48 @@ pub fn running(h: &dyn Host) -> Option<String> {
     h.read("/proc/sys/kernel/osrelease").map(|k| k.trim().to_string()).filter(|k| !k.is_empty())
 }
 
+/// How many of the newest kernels stay: one to use, one to fall back on.
+pub const KEEP: usize = 2;
+
+/// Kernels that can go. The newest two stay, and so does the one running now.
+pub fn old(h: &dyn Host) -> Vec<String> {
+    let now = running(h);
+    installed(h).into_iter().skip(KEEP).filter(|k| Some(k) != now.as_ref()).collect()
+}
+
+/// Packages that exist once for each kernel. Others that start with "kernel"
+/// (kernel-headers, kernel-tools) exist once, and other software needs them.
+const PER_KERNEL: [&str; 8] = [
+    "kernel",
+    "kernel-core",
+    "kernel-devel",
+    "kernel-devel-matched",
+    "kernel-modules",
+    "kernel-modules-core",
+    "kernel-modules-extra",
+    "kernel-modules-extra-matched",
+];
+
+/// The packages of the old kernels, by their full names, sorted.
+pub fn old_packages(h: &dyn Host) -> Result<Vec<String>, String> {
+    let gone = old(h);
+    // Without knowing what runs now, it could be on the list.
+    if gone.is_empty() || running(h).is_none() {
+        return Ok(vec![]);
+    }
+    let list = h
+        .text(&["rpm", "-qa", "--qf", "%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\\n", "kernel*"])
+        .ok_or("the list of installed packages can't be read")?;
+    let mut v: Vec<String> = list
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .filter(|(name, version)| PER_KERNEL.contains(name) && gone.iter().any(|k| k == version))
+        .map(|(name, version)| format!("{name}-{version}"))
+        .collect();
+    v.sort();
+    Ok(v)
+}
+
 /// The way RPM compares versions: numbers as numbers.
 pub fn newer(a: &str, b: &str) -> Ordering {
     let cut = |s: &str| {
@@ -149,5 +191,44 @@ mod tests {
         assert!(go(run, &whole(two(B))).is_empty());
         assert_eq!(go(run, &whole(two(A)))[0].id, "restart-waiting");
         assert_eq!(go(run, &whole(two("6.12.0-1.el10.x86_64")))[0].id, "kernel-gone");
+    }
+
+    /// The mistake of 0.2.0: with the newest kernel running, only that one was left.
+    #[test]
+    fn two_kernels_and_the_running_one_stay() {
+        let k = |n: u32| format!("6.12.0-{n}.el10.x86_64");
+        let ask = "rpm -qa --qf %{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\\n kernel*";
+        let pc = |run: u32| {
+            let mut h = Fake::new().file("/proc/sys/kernel/osrelease", &k(run));
+            let mut list = String::new();
+            for n in [9, 55, 99, 124] {
+                h = h.file(&format!("/lib/modules/{}/vmlinuz", k(n)), "");
+                for p in ["kernel-core", "kernel-modules", "kernel-headers", "kernel-tools"] {
+                    list.push_str(&format!("{p} {}\n", k(n)));
+                }
+            }
+            h.cmd(ask, 0, &list)
+        };
+        let names = |v: &[u32]| {
+            let mut n: Vec<String> = v.iter().flat_map(|n| ["kernel-core", "kernel-modules"].map(|p| format!("{p}-{}", k(*n)))).collect();
+            n.sort();
+            n
+        };
+        assert_eq!(old_packages(&pc(124)), Ok(names(&[9, 55])));
+        assert_eq!(old_packages(&pc(9)), Ok(names(&[55])), "the running one stays as a third");
+        let job = |v: &[u32]| Job::RemoveOldKernels { packages: names(v) };
+        let trial = format!("rpm -e --test {}", names(&[9, 55]).join(" "));
+        assert!(job(&[9, 55]).ready(&pc(124).cmd(&trial, 0, "")).is_ok());
+        let needed = "error: Failed dependencies:\n\tkernel-core = 6.12.0-9.el10 is needed by (installed) kmod-x-1-1.x86_64\n";
+        let no = job(&[9, 55]).ready(&pc(124).cmd_err(&trial, 1, needed)).unwrap_err();
+        assert!(no.ends_with("nothing was changed: kmod-x-1-1.x86_64"), "{no}");
+        for wrong in [&[9][..], &[99], &[124], &[9, 55, 99]] {
+            assert!(job(wrong).ready(&pc(124)).unwrap_err().contains("aren't the ones"), "{wrong:?}");
+        }
+        assert!(job(&[9, 55]).ready(&pc(9)).is_err(), "never the running one");
+        let mut h = pc(124);
+        h.commands.clear();
+        assert!(job(&[9, 55]).ready(&h).is_err(), "without the package list nothing goes");
+        assert!(!job(&[9]).line().contains("oldinstallonly"));
     }
 }

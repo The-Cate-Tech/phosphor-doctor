@@ -13,20 +13,39 @@ use std::time::Duration;
 #[serde(tag = "job", rename_all = "kebab-case")]
 pub enum Job {
     // As administrator, through the helper.
-    RestartService { unit: String },
+    RestartService {
+        unit: String,
+    },
     RestartNetwork,
     TrimJournal,
     ClearPackageCache,
-    RemoveOldKernels,
-    FixLabel { path: String },
-    AllowInSelinux { boolean: String },
+    /// By name. Notes made before 0.2.1 have no names.
+    RemoveOldKernels {
+        #[serde(default)]
+        packages: Vec<String>,
+    },
+    FixLabel {
+        path: String,
+    },
+    AllowInSelinux {
+        boolean: String,
+    },
     EnforceSelinux,
     SyncClock,
-    DisableRepo { repo: String },
-    BuildDriver { tool: String, kernel: String },
-    RebuildStartImage { kernel: String },
+    DisableRepo {
+        repo: String,
+    },
+    BuildDriver {
+        tool: String,
+        kernel: String,
+    },
+    RebuildStartImage {
+        kernel: String,
+    },
     // As you, without a password.
-    RestartMyService { unit: String },
+    RestartMyService {
+        unit: String,
+    },
     RestartSound,
     Unmute,
     WifiOn,
@@ -73,7 +92,7 @@ impl Job {
             Job::RestartNetwork => "restart-network",
             Job::TrimJournal => "trim-journal",
             Job::ClearPackageCache => "clear-package-cache",
-            Job::RemoveOldKernels => "remove-old-kernels",
+            Job::RemoveOldKernels { .. } => "remove-old-kernels",
             Job::FixLabel { .. } => "fix-label",
             Job::AllowInSelinux { .. } => "allow-in-selinux",
             Job::EnforceSelinux => "enforce-selinux",
@@ -96,6 +115,7 @@ impl Job {
             Job::DisableRepo { repo } => vec![repo.clone()],
             Job::BuildDriver { tool, kernel } => vec![tool.clone(), kernel.clone()],
             Job::RebuildStartImage { kernel } => vec![kernel.clone()],
+            Job::RemoveOldKernels { packages } => packages.clone(),
             _ => vec![],
         }
     }
@@ -116,11 +136,11 @@ impl Job {
                 [t, k] => Job::BuildDriver { tool: t.clone(), kernel: k.clone() },
                 _ => return Err("build-driver needs a tool and a kernel".into()),
             },
+            "remove-old-kernels" => Job::RemoveOldKernels { packages: args.to_vec() },
             _ if !args.is_empty() => return Err(format!("{name} takes nothing after it")),
             "restart-network" => Job::RestartNetwork,
             "trim-journal" => Job::TrimJournal,
             "clear-package-cache" => Job::ClearPackageCache,
-            "remove-old-kernels" => Job::RemoveOldKernels,
             "enforce-selinux" => Job::EnforceSelinux,
             "sync-clock" => Job::SyncClock,
             _ => return Err(format!("no such job: {name}")),
@@ -146,6 +166,7 @@ impl Job {
             Job::DisableRepo { repo } => plain(repo, "._:-+"),
             Job::BuildDriver { tool, kernel } => matches!(tool.as_str(), "dkms" | "akmods") && plain(kernel, "._-+~"),
             Job::RebuildStartImage { kernel } => plain(kernel, "._-+~"),
+            Job::RemoveOldKernels { packages } => !packages.is_empty() && packages.iter().all(|p| plain(p, "._-+~") && p.starts_with("kernel-")),
             _ => true,
         };
         if good {
@@ -191,13 +212,18 @@ impl Job {
                 ("clean", "throw away things it only keeps to save time"),
                 ("packages", "the downloaded packages, which are already installed"),
             ]),
-            Job::RemoveOldKernels => p(&[
-                ("dnf", "Rocky's program for installing and updating software"),
-                ("remove", "uninstall"),
-                ("--assumeyes", "don't ask again; you agree here instead"),
-                ("--oldinstallonly", "only old copies of packages that are kept in several versions, which means kernels"),
-                ("--setopt=installonly_limit=2", "keep two. The newest and the one that's running are never removed"),
-            ]),
+            // Never `--oldinstallonly`: dnf 4.20 then leaves only the newest and the running
+            // kernel, whatever limit it's given, so often nothing to fall back on (D37).
+            Job::RemoveOldKernels { packages } => {
+                let mut v = p(&[
+                    ("dnf", "Rocky's program for installing and updating software"),
+                    ("remove", "uninstall"),
+                    ("--assumeyes", "don't ask again; you agree here instead"),
+                    ("--noautoremove", "only these, and nothing that merely looks unused afterwards"),
+                ]);
+                v.extend(packages.iter().map(|n| (n.clone(), "a part of an old kernel".to_string())));
+                v
+            }
             Job::FixLabel { path } => p(&[
                 ("restorecon", "puts back the SELinux label a file should have"),
                 ("-R", "for a folder, everything inside it too"),
@@ -283,7 +309,7 @@ impl Job {
         match self {
             Job::TrimJournal => "This can't be undone: the old log entries are gone. No personal files are touched.",
             Job::ClearPackageCache => "Nothing to undo: dnf downloads a package again if it ever needs it.",
-            Job::RemoveOldKernels => "This can't be undone here, but two kernels stay.",
+            Job::RemoveOldKernels { .. } => "This can't be undone here, but the newest two kernels stay, and so does the one running now.",
             Job::RestartService { .. } | Job::RestartMyService { .. } | Job::RestartNetwork | Job::RestartSound => {
                 "Nothing to undo: a restart changes no settings."
             }
@@ -296,7 +322,7 @@ impl Job {
     pub fn takes(&self) -> Option<&'static str> {
         match self {
             Job::BuildDriver { .. } => Some("This can take several minutes. Don't switch the PC off."),
-            Job::RebuildStartImage { .. } | Job::RemoveOldKernels => Some("This can take a few minutes. Don't switch the PC off."),
+            Job::RebuildStartImage { .. } | Job::RemoveOldKernels { .. } => Some("This can take a few minutes. Don't switch the PC off."),
             Job::RestartNetwork => Some("Your connection drops for a few seconds. If you're connected over SSH, wait for it to come back."),
             _ => None,
         }
@@ -316,7 +342,38 @@ impl Job {
                 "failed" => Ok(()),
                 _ => Err(format!("{unit} hasn't failed, so there is nothing to restart")),
             },
-            Job::RemoveOldKernels if kernel::installed(h).len() <= 2 => Err("there are no old kernels to remove".into()),
+            // Exactly what is old now, worked out again here: never a kernel somebody else named.
+            Job::RemoveOldKernels { packages } => match kernel::old_packages(h) {
+                Ok(now) if now.is_empty() => Err("there are no old kernels to remove".into()),
+                // dnf would take along whatever needs them, such as a driver built only for that
+                // kernel, and nobody was shown that. rpm's trial run says so and changes nothing.
+                Ok(now) if now == *packages => {
+                    let mut ask = vec!["rpm", "-e", "--test"];
+                    ask.extend(packages.iter().map(String::as_str));
+                    match h.run(&ask) {
+                        Ok(o) if o.ok() => Ok(()),
+                        Ok(o) => {
+                            let who = o
+                                .both()
+                                .lines()
+                                .filter_map(|l| l.split_once("is needed by (installed) "))
+                                .map(|l| l.1.trim().to_string())
+                                .collect::<std::collections::BTreeSet<_>>();
+                            Err(if who.is_empty() {
+                                "rpm says the old kernels can't be removed, so nothing was changed".into()
+                            } else {
+                                format!(
+                                    "something else on this PC needs an old kernel, so nothing was changed: {}",
+                                    who.into_iter().collect::<Vec<_>>().join(", ")
+                                )
+                            })
+                        }
+                        Err(e) => Err(format!("rpm {e}")),
+                    }
+                }
+                Ok(_) => Err("the installed kernels aren't the ones on that list. Look again first".into()),
+                Err(e) => Err(e),
+            },
             Job::FixLabel { path } => {
                 let real = std::fs::canonicalize(path).map_err(|e| format!("{path}: {e}"))?;
                 if real.as_os_str() != path.as_str() {
@@ -444,7 +501,7 @@ mod tests {
             Job::RestartNetwork,
             Job::TrimJournal,
             Job::ClearPackageCache,
-            Job::RemoveOldKernels,
+            Job::RemoveOldKernels { packages: vec![s("kernel-core-6.12.0-1.el10.x86_64"), s("kernel-modules-6.12.0-1.el10.x86_64")] },
             Job::FixLabel { path: s("/var/www/index.html") },
             Job::AllowInSelinux { boolean: s("samba_enable_home_dirs") },
             Job::EnforceSelinux,
@@ -495,12 +552,16 @@ mod tests {
             ("disable-repo", "a b"),
             ("rebuild-start-image", "../../x"),
             ("restart-network", "x"),
+            ("remove-old-kernels", "bash"),
+            ("remove-old-kernels", "--oldinstallonly"),
+            ("remove-old-kernels", "kernel-*"),
             ("reboot", ""),
         ] {
             assert!(Job::parse(n, &[a.to_string()]).is_err(), "{n} {a}");
         }
         assert!(Job::parse("build-driver", &["sh".into(), "6.12".into()]).is_err());
         assert!(Job::parse("restart-service", &[]).is_err());
+        assert!(Job::parse("remove-old-kernels", &[]).is_err());
     }
 
     #[test]
@@ -515,6 +576,12 @@ mod tests {
         let q = "timedatectl show -p NTP --value";
         assert!(Job::SyncClock.ready(&Fake::new().cmd(q, 0, "yes\n")).is_err());
         assert!(Job::SyncClock.ready(&Fake::new().cmd(q, 0, "no\n")).is_ok());
+    }
+
+    #[test]
+    fn a_note_from_before_the_names_can_still_be_read() {
+        let old = r#"{"id":"S1","time":1,"uid":1000,"job":{"job":"remove-old-kernels"},"command":"dnf remove","worked":true}"#;
+        assert_eq!(serde_json::from_str::<Record>(old).unwrap().job, Job::RemoveOldKernels { packages: vec![] });
     }
 
     #[test]

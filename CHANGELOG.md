@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-31)
 
+- **Removing old kernels keeps two again.** The repair said that two kernels stay, but the option it used makes `dnf` keep only the newest and the one that's running. On a PC running its newest kernel, just one was left, with nothing to fall back on. Doctor now names the exact packages that go, and shows them before you agree. The newest two kernels always stay, and so does the one running now.
+- The part that runs as administrator works that list out again by itself and refuses any other. It also stops if something else needs an old kernel, such as a driver built only for that one, and names it. Before, `dnf` would have removed that too.
+- When nothing can go because the PC is running an old kernel, Doctor says so.
 - **Check for updates gives a real answer.** It asked `dnf`, which silently skips the signed Phosphor repository when an ordinary account runs it, and then said "the newest". It now asks the system's package service (PackageKit, the one behind GNOME Software and KDE Discover) first and dnf only where that isn't running, and it never calls a skipped repository "the newest". With an update waiting it opens Discover on KDE and GNOME Software elsewhere.
 
 ## 0.2.0 (2026-12-29)

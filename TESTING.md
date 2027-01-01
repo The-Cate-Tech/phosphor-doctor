@@ -2,7 +2,7 @@
 
 ## Automatic, on every push
 
-`cargo fmt`, `cargo clippy -D warnings`, 69 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
+`cargo fmt`, `cargo clippy -D warnings`, 71 unit tests, then the self-test and a full scan with networking removed (`unshare -rn`), on Rocky 10. The checks are tested against made-up PCs, so a black screen or a dying drive can be tested without having one. CI also makes sure the terminal program links no GTK.
 
 ## Done for 0.1.0 (2026-12-28)
 
@@ -20,7 +20,7 @@ On a Rocky 10.3 virtual machine with systemd, SELinux enforcing and polkit askin
 | Time servers switched off | yes | yes | |
 | `/etc/resolv.conf` gone; NetworkManager stopped | yes | yes | |
 | Newest kernel's start file missing | yes | yes; the VM then started from it | |
-| `/boot` nearly full with three kernels | yes | yes; the running kernel stayed | |
+| `/boot` nearly full with three kernels | yes | yes; the running kernel stayed. This test missed that only that one was left (fixed in 0.2.1, D37) | |
 | System drive full, missing drive in fstab, settings owned by root, memory full, crashes, power cut | yes | explained | |
 | Damaged package list | yes | explained only, see D30 | |
 
@@ -56,10 +56,26 @@ The VM has no graphics card, sound or Wi-Fi. These rules are only tested against
 
 `PHOSPHOR_DOCTOR_DEMO=1 phosphor-doctor` shows a made-up PC with believable trouble. It runs nothing.
 
-## The update check after the change of 2026-12-30 (not released)
+## Done for 0.2.1 (2026-12-31)
+
+By Claude, in a Rocky 10.3 container with the RPM installed and four real kernels (6.12.0-264.25.1, .27.1, .28.1 and .29.1). A container shares its host's kernel, so "the running kernel" was set by hand. Dennis has not tested it.
+
+| Test | Result |
+|---|---|
+| The command of 0.2.0, newest kernel running | one kernel left out of four: the mistake, seen |
+| 0.2.1, newest kernel running | the newest two stay |
+| 0.2.1, oldest kernel running | that one and the newest two stay |
+| Helper asked to remove `bash`, the newest kernel, only one of the two old ones, or nothing | refused, nothing changed |
+| Another package needs an old kernel | refused, and that package is named |
+| Scan, repair and look again in the terminal, on a small `/boot` drive | the list shown is the list removed; it says the problem is still there, which is true for a drive of 117 MB |
+| Upgrade from 0.2.0 with a note written by it | the history can still be read |
+
+Not tested: restarting into the kernel that stayed, this repair in Doctor's window or with a password question, a real PC.
+
+## The update check after the change of 2026-12-30 (released in 0.2.1)
 
 By Claude, in a cloud container. Dennis has not tested it.
 
 - Tested: its unit tests for reading PackageKit's and dnf's answers pass.
 - Tested with Phosphor Mic, not with Phosphor Doctor: the two commands themselves, on Rocky 10.3 as an ordinary account with a signed test repository offering a newer version. `pkcon -p get-updates` reported it; `dnf -q --assumeno check-update` exited with 0 and reported nothing.
-- Not tested: the button clicked in Phosphor Doctor's window; opening Discover on KDE; Fedora. No RPM was built from this change.
+- Not tested: the button clicked in Phosphor Doctor's window; opening Discover on KDE; Fedora. The RPM of 0.2.1 has it.
