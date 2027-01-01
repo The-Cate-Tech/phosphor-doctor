@@ -22,6 +22,11 @@ pub fn open_window() -> Option<std::process::Child> {
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().ok()
 }
 
+/// What a finding's id can look like.
+pub fn is_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 300 && petra_checks::slug(s) == s
+}
+
 /// The window's program, when there is a desktop to show it on.
 pub fn window() -> Option<std::path::PathBuf> {
     ["WAYLAND_DISPLAY", "DISPLAY"].iter().find(|v| std::env::var_os(v).is_some_and(|v| !v.is_empty()))?;

@@ -3,7 +3,7 @@
 #
 # RPM for RHEL 10 / Rocky 10 / AlmaLinux 10. Built offline from the vendored
 # tarball, which carries this spec:
-#   rpmbuild -ta phosphor-doctor-0.2.1-vendored.tar.gz
+#   rpmbuild -ta phosphor-doctor-0.2.2-vendored.tar.gz
 %global debug_package %{nil}
 %global app_id io.github.the_cate_tech.PhosphorDoctor
 # The window's libraries are recommended, not required (D16): on a server without a
@@ -11,7 +11,7 @@
 %global __requires_exclude_from ^%{_libexecdir}/phosphor-doctor-window$
 
 Name:           phosphor-doctor
-Version:        0.2.1
+Version:        0.2.2
 Release:        1%{?dist}
 Summary:        Finds what is wrong with a PC, explains it, and shows the repair first
 # The programs also contain Rust crates under these licences; see THIRD-PARTY.md.
@@ -90,6 +90,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{app_id}.meta
 %dir %{_sharedstatedir}/phosphor-doctor
 
 %changelog
+* Thu Dec 31 2026 Dennis Walter Godowsky - 0.2.2-1
+- phosphor-doctor open ID shows one finding, for Phosphor Help
+
 * Thu Dec 31 2026 Dennis Walter Godowsky - 0.2.1-1
 - Removing old kernels names the packages and keeps the newest two
 - Check for updates asks PackageKit first

@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
-.TH PHOSPHOR-DOCTOR 1 "December 2026" "Phosphor Doctor 0.2.1"
+.TH PHOSPHOR-DOCTOR 1 "December 2026" "Phosphor Doctor 0.2.2"
 .SH NAME
 phosphor-doctor \- find out what's wrong with this PC, and repair it
 .SH SYNOPSIS
@@ -18,6 +18,9 @@ lists what was fine too.
 .TP
 \fBexplain\fR \fIID\fR
 Everything about one finding. \fIID\fR is its name in [brackets], the start of it, or its number.
+.TP
+\fBopen\fR \fIID\fR
+Look again and show that finding in the window. Runs nothing.
 .TP
 \fBfix\fR \fIID\fR [\fIN\fR]
 Show a repair (the \fIN\fRth, if there are several) and run it if you say yes.

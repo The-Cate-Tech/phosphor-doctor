@@ -20,6 +20,7 @@ const HELP: &str = "Phosphor Doctor: finds what's wrong with this PC and says it
       --all                        also list what was checked and fine
       --json                       for other programs
   phosphor-doctor explain ID       everything about one finding
+  phosphor-doctor open ID          the same in the window, after looking again
   phosphor-doctor fix ID           show a repair, and make it if you say yes
   phosphor-doctor history          what was found and changed before
   phosphor-doctor undo NUMBER      take a change back
@@ -98,6 +99,7 @@ fn main() -> ExitCode {
         }
         Some("scan") => cmd_scan(&args[1..]),
         Some("explain" | "show") => cmd_explain(&args[1..]),
+        Some("open") => cmd_open(&args[1..]),
         Some("fix") => cmd_fix(&args[1..]),
         Some("history") => cmd_history(),
         Some("undo") => cmd_undo(&args[1..]),
@@ -275,6 +277,23 @@ fn cmd_explain(args: &[String]) -> Result<u8, String> {
         }
     }
     Ok(0)
+}
+
+/// What Phosphor Help runs: shows a finding, and nothing else (D38).
+fn cmd_open(args: &[String]) -> Result<u8, String> {
+    let w = take(args, &[])?;
+    let [id] = &w[..] else { return Err("Which one? For example: phosphor-doctor open boot-full".into()) };
+    if !phosphor_doctor::is_id(id) {
+        return Err("That isn't a finding's id. They look like: service-cups".into());
+    }
+    if let Some(w) = phosphor_doctor::window() {
+        if Command::new(w).arg(format!("--show={id}")).status().is_ok_and(|s| s.success()) {
+            return Ok(0);
+        }
+    }
+    // No window here: look again, then say it in the terminal.
+    History::open().note(&full_scan(&Options { online: Settings::load().online, denials: None }, false));
+    cmd_explain(std::slice::from_ref(id))
 }
 
 fn teach(p: &Say, x: &Fix) {

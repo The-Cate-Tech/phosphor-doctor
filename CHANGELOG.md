@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (2026-12-31)
+
+- **`phosphor-doctor open ID`** looks again and opens the window at one finding, also when Doctor is already open. Phosphor Help uses it to show a repair that someone suggested. It only shows it: reading, pressing the button and agreeing stay with you.
+
 ## 0.2.1 (2026-12-31)
 
 - **Removing old kernels keeps two again.** The repair said that two kernels stay, but the option it used makes `dnf` keep only the newest and the one that's running. On a PC running its newest kernel, just one was left, with nothing to fall back on. Doctor now names the exact packages that go, and shows them before you agree. The newest two kernels always stay, and so does the one running now.

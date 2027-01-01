@@ -56,6 +56,16 @@ The VM has no graphics card, sound or Wi-Fi. These rules are only tested against
 
 `PHOSPHOR_DOCTOR_DEMO=1 phosphor-doctor` shows a made-up PC with believable trouble. It runs nothing.
 
+## Done for 0.2.2 (2026-12-31)
+
+By Claude, on Rocky 10.3 in a container, as an ordinary account, with the window on a virtual X11 screen. Dennis has not tested it.
+
+- `phosphor-doctor open ID` with two real faults (software sources without their keys): opens at the right one, also when the window was already open.
+- An id that isn't there any more: says so and shows what was checked, not another finding.
+- `../x` as an id: refused. Without a desktop: looks again and says it in the terminal.
+
+Not tested: Wayland, a real GNOME or KDE desktop, and while a repair is running.
+
 ## Done for 0.2.1 (2026-12-31)
 
 By Claude, in a Rocky 10.3 container with the RPM installed and four real kernels (6.12.0-264.25.1, .27.1, .28.1 and .29.1). A container shares its host's kernel, so "the running kernel" was set by hand. Dennis has not tested it.

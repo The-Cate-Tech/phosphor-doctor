@@ -29,6 +29,8 @@ pub struct Window {
     pub changing: Cell<bool>,
     /// A repair that an AI asked for is waiting for an answer on screen.
     asking: Cell<bool>,
+    /// The finding to open when the scan that's running is done.
+    wanted: RefCell<Option<String>>,
     /// The button and the place for the result of each repair on the page.
     pub cards: RefCell<Vec<(gtk::Button, gtk::Box)>>,
     pages: gtk::Stack,
@@ -196,6 +198,7 @@ impl Window {
             busy: Cell::new(false),
             changing: Cell::new(false),
             asking: Cell::new(false),
+            wanted: RefCell::default(),
             cards: RefCell::default(),
             pages,
             split,
@@ -279,6 +282,7 @@ impl Window {
     /// After a mistake of Doctor's own: be usable again.
     pub fn unstick(&self) {
         self.asking.set(false);
+        self.wanted.take();
         self.set_busy(false);
         if self.pages.visible_child_name().as_deref() == Some("looking") {
             self.pages.set_visible_child_name("welcome");
@@ -318,7 +322,26 @@ impl Window {
         *self.scan.borrow_mut() = s;
         self.scan_button.set_visible(true);
         self.pages.set_visible_child_name("results");
-        self.fill(None);
+        let wanted = self.wanted.take();
+        let there = wanted.as_ref().filter(|id| self.scan.borrow().findings.iter().any(|f| f.id == **id));
+        // Gone: show what was checked, never another finding with a repair somebody didn't mean.
+        self.fill(wanted.as_deref());
+        if there.is_some() {
+            self.say("Read it first. Nothing is changed until you agree.");
+        } else if wanted.is_some() {
+            self.say("That one isn't there any more. Nothing to repair.");
+        }
+    }
+
+    /// Look again, then open this finding: how Phosphor Help points at a repair (D38).
+    /// It only shows it. The person still reads, presses the button and agrees.
+    pub fn open_at(self: &Rc<Self>, id: &str) {
+        self.win.present();
+        if self.busy.get() || self.asking.get() {
+            return self.say("Doctor is busy. Try again when it's done.");
+        }
+        *self.wanted.borrow_mut() = Some(id.into());
+        self.start(false, false);
     }
 
     /// Build the list again, keeping the choice where possible.
@@ -334,7 +357,7 @@ impl Window {
         let done =
             format!("{} parts checked{}", scan.checks.len() - unknown, if unknown > 0 { format!(", {unknown} couldn't be") } else { String::new() });
         self.add_row("", if unknown > 0 { "unknown" } else { "fine" }, "What was checked", &done);
-        let at = choose.and_then(|id| scan.findings.iter().position(|f| f.id == id)).unwrap_or(0);
+        let at = choose.map_or(0, |id| scan.findings.iter().position(|f| f.id == id).unwrap_or(scan.findings.len()));
         // Choosing a row shows it; on a narrow window stay on the list until someone picks.
         if let Some(r) = self.list.row_at_index(at as i32) {
             self.list.select_row(Some(&r));

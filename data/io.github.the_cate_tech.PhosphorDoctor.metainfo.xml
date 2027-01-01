@@ -59,6 +59,11 @@
     <color type="primary" scheme_preference="dark">#17613c</color>
   </branding>
   <releases>
+    <release version="0.2.2" date="2026-12-31">
+      <description>
+        <p>Phosphor Help can now open Doctor at the repair someone suggested. Nothing runs until you agree.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-31">
       <description>
         <p>Removing old kernels now really keeps the newest two, and shows exactly what goes. Check for updates gives a real answer.</p>

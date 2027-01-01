@@ -51,6 +51,7 @@ fn main() -> glib::ExitCode {
     // Window class = app ID, so the window, launcher and icon match.
     glib::set_prgname(Some(APP_ID));
     glib::set_application_name("Phosphor Doctor");
+    let wanted = std::env::args().find_map(|a| a.strip_prefix("--show=").map(String::from)).filter(|id| phosphor_doctor::is_id(id));
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| gtk::Window::set_default_icon_name(APP_ID));
     app.connect_activate(|a| {
@@ -63,6 +64,22 @@ fn main() -> glib::ExitCode {
         w.relink();
         w.win.present();
     });
+    // `--show=ID` also reaches a window that's already open.
+    let show = gio::SimpleAction::new("show", Some(glib::VariantTy::STRING));
+    let a = app.downgrade();
+    show.connect_activate(move |_, id| {
+        let id = id.and_then(|v| v.get::<String>()).filter(|id| phosphor_doctor::is_id(id));
+        if let (Some(a), Some(id)) = (a.upgrade(), id) {
+            a.activate();
+            with_window(move |w| w.open_at(&id));
+        }
+    });
+    app.add_action(&show);
+    if let Some(id) = wanted {
+        if app.register(gio::Cancellable::NONE).is_ok() {
+            app.activate_action("show", Some(&id.to_variant()));
+        }
+    }
     // Closing the bus removes its socket.
     app.connect_shutdown(|_| {
         let w = WINDOW.with(|w| w.borrow_mut().take());
